@@ -1,0 +1,7 @@
+{
+  "modelo": "CRF (sklearn-crfsuite)",
+  "f1_entidad": 0.9735,
+  "latencia_ms_por_secuencia": 0.06,
+  "tamano_mb": 0.67,
+  "tiempo_entrenamiento_s": 12.2
+}
