@@ -1,0 +1,29 @@
+{
+  "mejor_c1": 0.00235,
+  "mejor_c2": 0.00244,
+  "f1_test": 0.9701,
+  "cv_5fold_media": 0.9801,
+  "cv_5fold_desvio": 0.0023,
+  "curva_ruido": {
+    "0%": 0.9782,
+    "10%": 0.9713,
+    "20%": 0.9654,
+    "30%": 0.9571,
+    "40%": 0.9492
+  },
+  "curva_aprendizaje": {
+    "10%": 0.9282,
+    "25%": 0.9502,
+    "50%": 0.9631,
+    "75%": 0.9686,
+    "100%": 0.9701
+  },
+  "ablacion": {
+    "Modelo completo": 0.9701,
+    "Sin gazetteers": 0.9748,
+    "Sin contexto ±2": 0.9548,
+    "Sin features de dosis": 0.9693
+  },
+  "latencia_ms_por_secuencia": 0.1,
+  "tamano_mb": 1.98
+}
