@@ -45,8 +45,9 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MASTER = ROOT / "data" / "processed" / "medicamentos_master.csv"
-OUT_DIR = ROOT / "data" / "processed"
+MASTER = ROOT / "data" / "maestro" / "medicamentos_master.csv"
+OUT_DIR = ROOT / "data" / "entrenamiento"
+GAZ_DIR = ROOT / "data" / "gazetteers"
 
 SEED = 42
 SEQS_PER_RECORD = 3
@@ -457,8 +458,9 @@ def main() -> None:
         for mention in droga_mentions(r)
         for t in tokenize(mention)
     }
-    (OUT_DIR / "gazetteer_marcas.txt").write_text("\n".join(sorted(marcas)), "utf-8")
-    (OUT_DIR / "gazetteer_drogas.txt").write_text("\n".join(sorted(drogas)), "utf-8")
+    GAZ_DIR.mkdir(parents=True, exist_ok=True)
+    (GAZ_DIR / "gazetteer_marcas.txt").write_text("\n".join(sorted(marcas)), "utf-8")
+    (GAZ_DIR / "gazetteer_drogas.txt").write_text("\n".join(sorted(drogas)), "utf-8")
 
     print(f"Medicamentos: {len(train_rows)} train / {len(test_rows)} test")
     print(f"Secuencias:   {len(train_seqs)} train / {len(test_seqs)} test")

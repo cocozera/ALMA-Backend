@@ -30,7 +30,7 @@ import torch
 import torch.nn as nn
 
 ROOT = Path(__file__).resolve().parents[2]
-MASTER = ROOT / "data" / "processed" / "medicamentos_master.csv"
+MASTER = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
 MAX_LEN = 24  # caracteres por palabra (entrada y salida)
 

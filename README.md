@@ -34,7 +34,21 @@ Fuentes en `data/raw/` (Portal Nacional de Datos Abiertos / PAMI):
 | PAMI farmacias | `pami_farmacias.csv` | 8.390 |
 | PAMI afiliados | `pami_afiliados.xlsx` | 8.390 |
 
-Salida: `data/processed/medicamentos_master.csv` (~5.900 registros únicos) con esquema:
+## Estructura de datos
+
+```
+data/
+  raw/            fuentes originales (Vademécum, PAMI farmacias, PAMI afiliados)
+  maestro/        medicamentos_master.csv — dataset unificado y deduplicado
+  entrenamiento/  train/test .conll, grupos por medicamento, variantes de ruido
+  gazetteers/     vocabularios de marcas y drogas (features del CRF)
+  resultados/     JSONs con métricas de cada notebook, para citar en la tesis
+models/           modelos entrenados (CRF + corrector)
+notebooks/        entrenamiento y experimentos (se corren a mano)
+src/              lógica reutilizable que importan los notebooks
+```
+
+Salida del maestro: `data/maestro/medicamentos_master.csv` (~5.900 registros únicos) con esquema:
 
 `nombre_comercial, principio_activo, dosis, forma, presentacion, laboratorio, fuentes`
 

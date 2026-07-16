@@ -23,7 +23,7 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "processed" / "medicamentos_master.csv"
+OUT = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
 # Dosis: "500 mg", "12.5 mg", "5/50 mg", "0.5%", "50mcg/ml", "0.05 mg/1 ml",
 # "120 UI", "1 g", "500 mg/5 ml". Se busca al inicio de la presentación PAMI.
