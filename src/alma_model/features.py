@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PROCESSED = ROOT / "data" / "processed"
+GAZETTEERS = ROOT / "data" / "gazetteers"
 
 DOSE_UNITS = {"mg", "g", "mcg", "ug", "µg", "ui", "u.i.", "ml", "%", "mg/ml", "mcg/ml"}
 NUM_RE = re.compile(r"^\d+([.,]\d+)?$")
@@ -32,8 +32,8 @@ def norm(text: str) -> str:
 
 
 def load_gazetteers() -> tuple[set[str], set[str]]:
-    marcas = set((PROCESSED / "gazetteer_marcas.txt").read_text("utf-8").splitlines())
-    drogas = set((PROCESSED / "gazetteer_drogas.txt").read_text("utf-8").splitlines())
+    marcas = set((GAZETTEERS / "gazetteer_marcas.txt").read_text("utf-8").splitlines())
+    drogas = set((GAZETTEERS / "gazetteer_drogas.txt").read_text("utf-8").splitlines())
     return marcas, drogas
 
 
