@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "parametros": 1469654,
+  "exactitud_produccion_por_k": {
+    "0": 0.898,
+    "1": 0.7093,
+    "2": 0.54,
+    "3": 0.4133
+  },
+  "exactitud_futuro_por_k": {
+    "0": 0.799,
+    "1": 0.6639,
+    "2": 0.4778,
+    "3": 0.402
+  },
+  "umbral_elegido": 0.99,
+  "objetivo_exactitud": 0.95,
+  "pipeline_cobertura": 0.044,
+  "pipeline_exactitud_aceptadas": 0.9962,
+  "incorrectas_bloqueadas": 0.9995,
+  "tamano_mb": 5.89
+}

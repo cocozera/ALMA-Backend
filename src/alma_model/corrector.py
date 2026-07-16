@@ -106,13 +106,17 @@ def corrupt_word(word: str, rng: random.Random, k: int) -> str:
 def generar_pares(
     palabras: list[str], rng: random.Random, variantes: int = 25
 ) -> list[tuple[str, str]]:
-    """Pares (corrupta, limpia). ~35% son pares identidad: el modelo también debe
-    aprender a NO tocar las palabras que llegan sanas (la v1, con 20%, rompía el
-    12% de las palabras que llegaban intactas por sobre-corrección)."""
+    """Pares (corrupta, limpia). ~35-40% resultan pares identidad: el modelo debe
+    aprender a NO tocar las palabras que llegan sanas (la v1, con ~20%, rompía el
+    12% de las palabras que llegaban intactas por sobre-corrección).
+
+    El peso de k=0 es 25 porque algunas corrupciones no alteran la palabra
+    (quitar tildes donde no hay, minúscula sobre minúscula), lo que suma ~13%
+    de identidad adicional."""
     pares = []
     for palabra in palabras:
         for _ in range(variantes):
-            k = rng.choices([0, 1, 2, 3], weights=[35, 40, 17, 8])[0]
+            k = rng.choices([0, 1, 2, 3], weights=[25, 45, 20, 10])[0]
             sucia = corrupt_word(palabra, rng, k) if k else palabra
             if sucia:
                 pares.append((sucia, palabra))
