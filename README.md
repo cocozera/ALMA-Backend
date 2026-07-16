@@ -47,18 +47,26 @@ presentación (ej. `"16 mg comp.x 30"` → dosis `16 mg`, forma `comp.`).
 El entrenamiento se hace a mano desde el notebook (`jupyter lab` con el kernel
 del `.venv`):
 
-**`notebooks/01_entrenamiento_crf.ipynb`** — CRF (`sklearn-crfsuite`, L-BFGS,
-c1=c2=0.1) con features léxicas, de forma, unidades de dosis y gazetteers, con
-ventana de contexto ±2. Genera los datos de entrenamiento, entrena, evalúa
-(nivel token y nivel entidad), grafica la matriz de confusión, muestra los pesos
-aprendidos (interpretabilidad) y guarda el modelo + métricas.
+1. **`notebooks/01_entrenamiento_crf.ipynb`** — pipeline base: CRF
+   (`sklearn-crfsuite`, L-BFGS) con features léxicas, de forma, unidades de dosis
+   y gazetteers, con ventana de contexto ±2. Genera los datos de entrenamiento,
+   entrena, evalúa (nivel token y nivel entidad), grafica la matriz de confusión,
+   muestra los pesos aprendidos (interpretabilidad) y guarda el modelo + métricas.
+2. **`notebooks/02_experimentos.ipynb`** — batería de experimentos (~30–60 min):
+   búsqueda de hiperparámetros con CV agrupada por medicamento, validación
+   cruzada de 5 folds (media ± desvío), curva de robustez al ruido OCR (0–40%),
+   curva de aprendizaje y estudio de ablación. Entrena y guarda el modelo
+   definitivo con la mejor configuración.
 
 Metodología:
 
 - **Datos**: cada medicamento del maestro se convierte en secuencias sintéticas
-  tipo-OCR (marca + droga + dosis mezcladas con lote, vencimiento, leyendas
-  legales, laboratorio, códigos) con errores de OCR simulados: confusión O/0 y
-  l/1, pérdida de tildes, tokens partidos ("Parace tamol") y fusionados ("500mg").
+  tipo-OCR que simulan una caja argentina real: marca (a veces repetida en varias
+  caras), droga, dosis, fórmula cualicuantitativa ("Cada comprimido contiene:
+  paracetamol 500 mg"), clases terapéuticas como negativos difíciles, lote,
+  vencimiento, leyendas legales, laboratorio, web, 0800, PVP, códigos y basura de
+  logos; con errores de OCR simulados: confusión O/0 y l/1, pérdida de tildes,
+  tokens partidos ("Parace tamol") y fusionados ("500mg"), y lecturas parciales.
   Etiquetado BIO: `MARCA`, `DROGA`, `DOSIS`, `O` (`src/alma_model/generate_training_data.py`).
 - **Partición**: 80/20 **por medicamento** — el test solo contiene medicamentos
   nunca vistos. Los gazetteers se construyen solo con train.

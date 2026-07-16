@@ -100,3 +100,18 @@ def token_features(tokens: list[str], i: int, marcas: set[str], drogas: set[str]
 
 def sequence_features(tokens: list[str], marcas: set[str], drogas: set[str]) -> list[dict]:
     return [token_features(tokens, i, marcas, drogas) for i in range(len(tokens))]
+
+
+def filter_features(X: list[list[dict]], exclude_substrings: list[str]) -> list[list[dict]]:
+    """Quita las features cuyo nombre contenga alguno de los substrings dados.
+
+    Usado por el estudio de ablación: permite re-entrenar el modelo sin un grupo
+    de features (ej. sin gazetteers) y medir cuánto aporta ese grupo.
+    """
+    return [
+        [
+            {k: v for k, v in feats.items() if not any(s in k for s in exclude_substrings)}
+            for feats in seq
+        ]
+        for seq in X
+    ]
