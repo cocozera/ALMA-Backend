@@ -106,12 +106,13 @@ def corrupt_word(word: str, rng: random.Random, k: int) -> str:
 def generar_pares(
     palabras: list[str], rng: random.Random, variantes: int = 25
 ) -> list[tuple[str, str]]:
-    """Pares (corrupta, limpia). ~20% son pares identidad: el modelo también debe
-    aprender a NO tocar las palabras que llegan sanas."""
+    """Pares (corrupta, limpia). ~35% son pares identidad: el modelo también debe
+    aprender a NO tocar las palabras que llegan sanas (la v1, con 20%, rompía el
+    12% de las palabras que llegaban intactas por sobre-corrección)."""
     pares = []
     for palabra in palabras:
         for _ in range(variantes):
-            k = rng.choices([0, 1, 2, 3], weights=[20, 45, 25, 10])[0]
+            k = rng.choices([0, 1, 2, 3], weights=[35, 40, 17, 8])[0]
             sucia = corrupt_word(palabra, rng, k) if k else palabra
             if sucia:
                 pares.append((sucia, palabra))
@@ -229,6 +230,25 @@ def corregir_batch(
 
     confianzas = torch.exp(log_probs / n_emitidos.clamp(min=1)).tolist()
     return [(vocab.decode(ids), conf) for ids, conf in zip(salidas, confianzas)]
+
+
+# ---------------------------------------------------------------------------
+# Seguridad: verificación contra el léxico (búsqueda exacta, sí/no)
+# ---------------------------------------------------------------------------
+
+def cargar_lexico() -> set[str]:
+    """Léxico de palabras válidas: todas las palabras de marcas y principios
+    activos del dataset maestro, normalizadas (mayúsculas, sin acentos).
+
+    NO es fuzzy matching: es una verificación binaria. Si la palabra que emitió
+    el corrector no existe en el léxico, el corrector inventó algo -> se descarta
+    la lectura y la app pide una nueva captura.
+    """
+    return {strip_accents(p).upper() for p in cargar_vocabulario_palabras()}
+
+
+def en_lexico(palabra: str, lexico: set[str]) -> bool:
+    return strip_accents(palabra).upper() in lexico
 
 
 # ---------------------------------------------------------------------------

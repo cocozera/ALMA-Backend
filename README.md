@@ -57,6 +57,13 @@ del `.venv`):
    cruzada de 5 folds (media ± desvío), curva de robustez al ruido OCR (0–40%),
    curva de aprendizaje y estudio de ablación. Entrena y guarda el modelo
    definitivo con la mejor configuración.
+3. **`notebooks/03_corrector_ocr.ipynb`** — corrector post-OCR aprendido:
+   seq2seq de caracteres (encoder-decoder GRU con atención, PyTorch) que
+   reconstruye palabras dañadas por el OCR ("T4FIR0L" → "TAFIROL") sin fuzzy
+   matching. Incluye análisis de calibración de la confianza y el umbral de
+   seguridad del 70%. **La dosis nunca pasa por el modelo generativo**: solo
+   normalización determinística + validación de patrón (`normalizar_dosis`);
+   si no valida, la app pide una nueva captura.
 
 Metodología:
 

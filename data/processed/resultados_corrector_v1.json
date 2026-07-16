@@ -1,0 +1,13 @@
+{
+  "parametros": 1469654,
+  "exactitud_por_k": {
+    "0": 0.8797,
+    "1": 0.715,
+    "2": 0.5766,
+    "3": 0.4415
+  },
+  "umbral": 0.7,
+  "cobertura_umbral_70": 0.9769,
+  "exactitud_aceptadas_70": 0.6674,
+  "tamano_mb": 5.89
+}
