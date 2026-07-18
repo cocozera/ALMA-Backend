@@ -1,0 +1,19 @@
+{
+  "version": 3,
+  "enfoque": "clasificador sobre vocabulario cerrado",
+  "parametros": 2571013,
+  "clases": 4037,
+  "exactitud_por_k": {
+    "0": 0.997,
+    "1": 0.9879,
+    "2": 0.976,
+    "3": 0.9554
+  },
+  "umbral_elegido": 0.3,
+  "objetivo_exactitud": 0.95,
+  "cobertura": 0.9662,
+  "exactitud_aceptadas": 0.9867,
+  "latencia_ms_por_1000_palabras": 0.1,
+  "tiempo_entrenamiento_s": 258.0,
+  "tamano_mb": 10.34
+}
