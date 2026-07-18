@@ -315,12 +315,29 @@ El único error restante ("PLEN" como marca) se origina en el OCR, que fragment�
 el logotipo estilizado de "Fabogesic"; su mitigación corresponde a la captura
 guiada en la aplicación móvil. Ningún campo incorrecto de dosis fue aceptado.
 
+**Métricas finales sobre las 6 fotos** (umbral 0.70, con preprocesamiento):
+
+| Campo | Cobertura | Exactitud de aceptadas |
+|---|---|---|
+| Droga | 100% | 100% |
+| Dosis | 50% | 100% |
+| Marca | 33% | 50% |
+
+Sin preprocesamiento, la droga cae a 67%/75% y la exactitud de marca a 0%:
+primera cuantificación empírica del aporte de la etapa OpenCV.
+
 Lecturas para la tesis: (a) la evaluación sintética no anticipó ninguno de los
 tres modos de falla — la evaluación con datos reales es insustituible; (b) el
-sistema degrada hacia el rechazo seguro, no hacia la respuesta incorrecta;
-(c) las lagunas del registro oficial (dosis 650 mg inexistente, variantes
-comerciales ausentes) imponen un techo a la cobertura que no depende del
-software propio.
+sistema degrada hacia el rechazo seguro, no hacia la respuesta incorrecta:
+ninguna dosis incorrecta fue comunicada; (c) las lagunas del registro oficial
+(dosis 650 mg inexistente, variantes comerciales ausentes) imponen un techo a
+la cobertura que no depende del software propio; (d) el cuello de botella
+restante es la lectura de la marca: los envases la imprimen como logotipo
+estilizado (tipografías diseñadas, efectos metalizados, símbolos adheridos) y
+el OCR está entrenado para texto plano — la droga, siempre en tipografía
+simple, alcanzó 100%/100%. Mitigaciones identificadas: captura guiada y
+reintento por campo en la aplicación, y comunicación de información parcial
+("medicamento de mupirocina en crema al 2%") cuando la marca no valida.
 
 ---
 
