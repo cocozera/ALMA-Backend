@@ -1,31 +1,31 @@
 {
   "con_preprocesamiento": {
     "marca": {
-      "cobertura": 1.0,
+      "cobertura": 0.6667,
       "exactitud_aceptadas": 0.0
     },
     "droga": {
-      "cobertura": 1.0,
-      "exactitud_aceptadas": 1.0
+      "cobertura": 0.6667,
+      "exactitud_aceptadas": 0.75
     },
     "dosis": {
-      "cobertura": 0.0,
-      "exactitud_aceptadas": null
+      "cobertura": 0.25,
+      "exactitud_aceptadas": 1.0
     },
     "identificacion_completa": 0.0
   },
   "sin_preprocesamiento": {
     "marca": {
-      "cobertura": 0.0,
-      "exactitud_aceptadas": null
+      "cobertura": 0.5,
+      "exactitud_aceptadas": 0.3333
     },
     "droga": {
-      "cobertura": 0.0,
-      "exactitud_aceptadas": null
+      "cobertura": 0.5,
+      "exactitud_aceptadas": 0.6667
     },
     "dosis": {
-      "cobertura": 0.0,
-      "exactitud_aceptadas": null
+      "cobertura": 0.25,
+      "exactitud_aceptadas": 1.0
     },
     "identificacion_completa": 0.0
   },
