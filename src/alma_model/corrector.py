@@ -87,10 +87,12 @@ def cargar_vocabulario_palabras() -> list[str]:
             if row["principio_activo"].strip().lower() == "accesorio":
                 continue
             for token in row["nombre_comercial"].split():
+                token = token.strip("()[]{},.;:")  # puntuación de borde no es parte de la palabra
                 if len(token) >= 3 and not token.isdigit():
                     palabras.add(token.upper())
             for mention in re.split(r"\s*\+\s*", row["principio_activo"]):
                 for token in mention.split():
+                    token = token.strip("()[]{},.;:")
                     if len(token) >= 3 and not token.isdigit():
                         palabras.add(token.lower())
     return sorted(palabras)

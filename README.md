@@ -71,13 +71,16 @@ del `.venv`):
    cruzada de 5 folds (media ± desvío), curva de robustez al ruido OCR (0–40%),
    curva de aprendizaje y estudio de ablación. Entrena y guarda el modelo
    definitivo con la mejor configuración.
-3. **`notebooks/03_corrector_ocr.ipynb`** — corrector post-OCR aprendido:
-   seq2seq de caracteres (encoder-decoder GRU con atención, PyTorch) que
-   reconstruye palabras dañadas por el OCR ("T4FIR0L" → "TAFIROL") sin fuzzy
-   matching. Incluye análisis de calibración de la confianza y el umbral de
-   seguridad del 70%. **La dosis nunca pasa por el modelo generativo**: solo
-   normalización determinística + validación de patrón (`normalizar_dosis`);
-   si no valida, la app pide una nueva captura.
+3. **`notebooks/03_corrector_ocr.ipynb`** — corrector post-OCR, enfoque
+   generativo (seq2seq de caracteres con atención). Iteración documentada:
+   logró seguridad total pero cobertura insuficiente (~6%), lo que motivó el
+   rediseño del notebook 04. **La dosis nunca pasa por un modelo generativo**:
+   solo normalización determinística + validación de patrón (`normalizar_dosis`).
+4. **`notebooks/04_clasificador_lexico.ipynb`** — corrector post-OCR v3, el
+   enfoque vigente: clasificador sobre vocabulario cerrado (encoder BiGRU de
+   caracteres + softmax sobre las ~4.000 palabras del maestro). Aprende las
+   distorsiones del OCR y no puede alucinar por construcción. Umbral de
+   confianza elegido por curva de calibración (objetivo 95% de exactitud).
 
 Metodología:
 
