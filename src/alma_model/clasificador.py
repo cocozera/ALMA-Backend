@@ -74,6 +74,15 @@ class ClasificadorLexico(nn.Module):
         return self.out(torch.cat([h[0], h[1]], dim=-1))
 
 
+def _norm_clase(texto: str) -> str:
+    import unicodedata
+
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto.lower())
+        if unicodedata.category(c) != "Mn"
+    )
+
+
 @torch.no_grad()
 def clasificar_batch(
     model: ClasificadorLexico,
@@ -82,12 +91,28 @@ def clasificar_batch(
     palabras: list[str],
     device: str = "cpu",
     batch_size: int = 512,
+    agrupar_equivalentes: bool = False,
 ) -> list[tuple[str, float]]:
     """Clasifica un lote de palabras dañadas. Devuelve (palabra_reconocida, confianza).
 
     La confianza es la probabilidad softmax de la clase elegida.
+
+    Con `agrupar_equivalentes`, las clases que son la misma palabra en distinta
+    capitalización o acentuación ("diclofenac" droga / "DICLOFENAC" palabra de
+    marca) suman sus probabilidades: una entrada como "Diclofenac" repartía la
+    masa entre ambas y ninguna llegaba al umbral, aunque la palabra es una sola.
     """
     model.eval()
+
+    grupo_de = None
+    if agrupar_equivalentes:
+        grupos: dict[str, int] = {}
+        indices = []
+        for clase in clases:
+            indices.append(grupos.setdefault(_norm_clase(clase), len(grupos)))
+        grupo_de = torch.tensor(indices, device=device)
+        n_grupos = len(grupos)
+
     resultados = []
     for i in range(0, len(palabras), batch_size):
         lote = palabras[i : i + batch_size]
@@ -97,7 +122,15 @@ def clasificar_batch(
             [s + [CharVocab.PAD] * (n - len(s)) for s in seqs], device=device
         )
         probs = torch.softmax(model(src), dim=-1)
-        conf, idx = probs.max(dim=-1)
+        if grupo_de is None:
+            conf, idx = probs.max(dim=-1)
+        else:
+            suma = torch.zeros(probs.size(0), n_grupos, device=device)
+            suma.index_add_(1, grupo_de, probs)
+            conf, mejor_grupo = suma.max(dim=-1)
+            # Dentro del grupo ganador, la clase individual más probable
+            en_grupo = grupo_de.unsqueeze(0) == mejor_grupo.unsqueeze(1)
+            idx = (probs * en_grupo).argmax(dim=-1)
         resultados += [
             (clases[j], float(c)) for j, c in zip(idx.tolist(), conf.tolist())
         ]

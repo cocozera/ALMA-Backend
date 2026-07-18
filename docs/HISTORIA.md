@@ -1,0 +1,337 @@
+# Historia del desarrollo — Backend de ALMA
+
+Registro cronológico del desarrollo del backend, con las decisiones tomadas, su
+justificación y los resultados medidos en cada etapa. Fuente para la redacción
+del documento de tesis (secciones de diseño, experimentación y resultados).
+
+---
+
+## 1. Dataset maestro de medicamentos (14-jul-2026)
+
+**Problema**: el modelo de clasificación necesita una base estructurada de los
+medicamentos comercializados en Argentina. Se disponía de tres fuentes públicas
+con formatos y coberturas distintas.
+
+**Fuentes** (Portal Nacional de Datos Abiertos / PAMI):
+
+| Fuente | Filas | Aporte |
+|---|---|---|
+| Vademécum Nacional de Medicamentos 2018 | 59 | nombre comercial, genérico, concentración separada, forma |
+| PAMI - listado para farmacias (CSV) | 8.390 | principio activo, marca, presentación con dosis embebida, laboratorio |
+| PAMI - listado para afiliados (XLSX) | 8.390 | droga, marca, presentación, laboratorio |
+
+**Decisiones**:
+- Deduplicación por la terna (marca, principio activo, dosis) normalizada
+  (minúsculas, sin acentos): los dos listados PAMI se solapan casi por completo.
+- Extracción de la dosis por expresión regular desde la presentación PAMI
+  ("50/500 mg comp.rec.x 20" → dosis "50/500 mg", forma "comp.rec."), cubriendo
+  patrones como "12.5 mg", "5/50 mg", "0.5%", "50mcg/ml".
+- Backfill de dosis desde el nombre de marca cuando la presentación no la trae
+  ("IBUPIRAC 600 MG"), excluyendo accesorios (en lancetas, "30G" es calibre de
+  aguja, no dosis).
+- Descarte de filas corruptas de origen (una línea partida en el CSV del VNM).
+- La columna `fuentes` conserva la trazabilidad de cada registro.
+
+**Resultado**: `data/maestro/medicamentos_master.csv` con **5.946 medicamentos
+únicos** (de 16.839 filas leídas), 4.257 marcas y 993 principios activos.
+
+---
+
+## 2. Modelo de clasificación de tokens: CRF (14/16-jul-2026)
+
+**Tarea**: dado el texto que un OCR extrae de una caja, etiquetar cada token
+como MARCA, DROGA, DOSIS u O (ruido: lote, vencimiento, leyendas legales,
+laboratorio, códigos), con esquema BIO.
+
+**Decisión de arquitectura**: se evaluó usar un transformer preentrenado (BETO)
+y se descartó: para una tarea de 4 clases con vocabulario acotado, un CRF
+(Conditional Random Field) entrena en CPU en segundos, infiere en milisegundos,
+pesa 2 MB y es interpretable (los pesos aprendidos pueden inspeccionarse). La
+robustez del sistema no proviene de un modelo pesado sino del pipeline completo
+(preprocesamiento → OCR → clasificación → validación → TTS).
+
+**Datos de entrenamiento sintéticos**: cada medicamento del maestro se convierte
+en secuencias tipo-caja que imitan un envase argentino real: marca (a veces
+repetida en varias caras y en distintas capitalizaciones), principio activo,
+dosis, fórmula cualicuantitativa ("Cada comprimido contiene: paracetamol 500 mg
+excipientes c.s."), clases terapéuticas como negativos difíciles ("Analgésico",
+"Antibiótico"), lote, vencimiento, leyendas legales, laboratorio, sitio web,
+teléfono 0800, precio PVP, códigos de barras y símbolos de logos. Sobre esas
+secuencias se simulan errores de OCR: confusiones de caracteres (O/0, l/1, S/5),
+pérdida de tildes, caracteres caídos o duplicados, tokens partidos
+("Parace tamol") y fusionados ("500mg"), y lecturas parciales.
+
+**Metodología**: partición 80/20 **por medicamento** (el test contiene solo
+medicamentos nunca vistos); gazetteers construidos únicamente con el split de
+train; métrica principal F1 a nivel entidad (seqeval; una entidad cuenta solo si
+todos sus tokens fueron etiquetados correctamente).
+
+**Experimentos** (notebook 02):
+- Búsqueda de hiperparámetros: 15 configuraciones aleatorias de c1/c2 en escala
+  logarítmica, validación cruzada de 3 folds agrupada por medicamento.
+  Mejor configuración: c1=c2≈0.002.
+- Validación cruzada 5 folds: F1 = 0.9801 ± 0.0023 (resultado estable).
+- Curva de robustez al ruido OCR: F1 0.978 (sin ruido) → 0.949 (40% de tokens
+  corrompidos). Degradación gradual: argumento central para el preprocesamiento.
+- Curva de aprendizaje: F1 0.928 (10% de los medicamentos) → 0.970 (100%).
+  Justifica empíricamente la unificación de los tres datasets.
+- Estudio de ablación: **hallazgo contraintuitivo** — sin gazetteers el F1 sube
+  de 0.9701 a 0.9748 en medicamentos no vistos. Explicación: ante una marca
+  desconocida, el gazetteer informa "no es una marca conocida" y confunde al
+  modelo. El grupo de features más valioso resultó el contexto ±2 (sin él, F1
+  cae a 0.9548): evidencia de que el modelado secuencial era la elección
+  correcta.
+
+**Resultado final**: F1 a nivel entidad **0.9701** sobre medicamentos no vistos
+(DOSIS 0.996, DROGA 0.971, MARCA 0.950), latencia 0.1 ms por secuencia.
+
+**Limitación reconocida**: train y test provienen del mismo generador sintético;
+los números son optimistas respecto del desempeño con fotos reales. Esta
+limitación motivó la evaluación con imágenes reales (sección 6).
+
+---
+
+## 3. Corrección post-OCR, iteraciones v1 y v2: enfoque generativo (16/17-jul-2026)
+
+**Problema**: el CRF etiqueta bien tokens dañados ("T4FIR0L" es MARCA), pero la
+palabra sigue rota y el sistema debe verbalizarla. Se necesita reconstruir la
+forma limpia. Se descartó el fuzzy matching por decisión de diseño: los patrones
+de error del OCR deben ser **aprendidos** por un modelo (corrección post-OCR
+aprendida), no resueltos por comparación de cadenas.
+
+**Arquitectura v1/v2**: seq2seq a nivel de caracteres (encoder GRU bidireccional
++ decoder GRU con atención, ~1.47M parámetros), entrenado con pares
+(palabra corrompida → palabra limpia) generados desde el vocabulario del maestro
+con el mismo simulador de errores. Confianza = media geométrica de las
+probabilidades por carácter.
+
+**Regla de seguridad sanitaria (invariante de todo el proyecto)**: la DOSIS
+nunca pasa por un modelo generativo — un modelo que "adivina" puede alucinar un
+número, y comunicar una dosis equivocada es un riesgo sanitario. La dosis solo
+recibe sustituciones determinísticas imposibles de alucinar (O→0, S→5 en
+contexto numérico) y validación contra un patrón de dosis.
+
+**Resultados v1**: rompía el 12% de las palabras que llegaban sanas
+(sobre-corrección, solo 20% de pares identidad en el entrenamiento) y el umbral
+de confianza fijado a priori en 70% resultó mal calibrado: aceptaba el 97% de
+las lecturas con solo 67% de exactitud.
+
+**Correcciones v2**: ~40% de pares identidad, 12 épocas, doble evaluación
+(palabras conocidas con errores nuevos = escenario de producción con vocabulario
+cerrado; palabras nunca vistas = medicamentos futuros), y umbral elegido
+empíricamente con curva de calibración (objetivo: exactitud aceptada ≥ 95%).
+Se agregó una verificación de léxico binaria (la palabra emitida debe existir en
+el vocabulario del maestro; membresía exacta, no similitud).
+
+**Resultados v2**: la seguridad funcionó (bloqueó el 99.95% de las correcciones
+incorrectas; lo aceptado tenía 99.7% de exactitud) pero el umbral necesario fue
+0.99 y la **cobertura quedó en 6.15%**: el sistema rechazaba 15 de cada 16
+lecturas. Diagnóstico: el problema es estructural del enfoque generativo — el
+modelo escribe letra por letra y puede inventar, lo que obliga a umbrales
+paralizantes. Exactitud con un error de OCR: 76.6%, insuficiente.
+
+**Lección metodológica adicional**: los entrenamientos no eran reproducibles
+entre corridas (faltaba fijar la semilla de PyTorch); se incorporó
+`torch.manual_seed(42)` desde la v3.
+
+---
+
+## 4. Corrección post-OCR v3: clasificador sobre vocabulario cerrado (18-jul-2026)
+
+**Rediseño**: el vocabulario de medicamentos argentinos es cerrado y está
+completo en el maestro (4.037 palabras de marcas y principios activos, saneadas
+de puntuación de borde). El problema no es generar texto: es **reconocer** cuál
+de las palabras válidas llegó dañada. Nuevo modelo: encoder BiGRU de caracteres
++ softmax sobre las 4.037 clases (~2.57M parámetros).
+
+**Propiedades**:
+- Aprende las distorsiones del OCR igual que el enfoque anterior (mismos datos).
+- **No puede alucinar por construcción**: solo emite palabras existentes. La
+  verificación de léxico de la v2 queda incorporada a la arquitectura.
+- Confianza = probabilidad softmax entre alternativas concretas (mejor calibrada).
+- Trade-off aceptado: un medicamento nuevo requiere re-entrenar (~4 minutos).
+  El alcance del proyecto excluye medicamentos posteriores a su inicio.
+
+**Evaluación**: mismas palabras, errores de OCR generados con semilla distinta
+(el modelo ve todas las palabras pero nunca los errores del test).
+
+**Resultados v3 vs v2**:
+
+| Métrica | v2 (generativo) | v3 (clasificador) |
+|---|---|---|
+| Palabra sana (k=0) | 0.946 | 0.997 |
+| 1 error de OCR | 0.766 | 0.988 |
+| 2 errores | 0.600 | 0.976 |
+| 3 errores | 0.470 | 0.955 |
+| Cobertura | 6.15% | **96.6%** |
+| Exactitud de lo aceptado | 99.7% | 98.7% |
+
+El rediseño de generación a reconocimiento resolvió el problema de cobertura
+manteniendo la exactitud. La iteración fallida (v1/v2) se conserva documentada:
+motiva y justifica la arquitectura final.
+
+---
+
+## 5. Pipeline de inferencia (18-jul-2026)
+
+`src/alma_model/pipeline.py` — `identificar(texto_ocr, umbral=0.70)` encadena:
+
+1. CRF: etiquetado con probabilidades marginales como confianza. Por entidad se
+   toma el **mínimo** de sus tokens (criterio conservador: la entidad vale lo
+   que vale su token más dudoso).
+2. Clasificador de léxico para las palabras de marca y droga (confianza final =
+   mínimo entre CRF y clasificador).
+3. Reglas determinísticas para la dosis.
+4. Decisión por campo: si la confianza no supera el umbral, el campo se rechaza
+   y se emite la alerta "no se pudo leer con claridad, volvé a intentar".
+
+El umbral inicial de 0.70 se fijó como punto de partida conservador; se
+recalibrará con la evaluación sobre fotos reales.
+
+**Evaluación end-to-end sintética** (notebook 05; 1.187 medicamentos de test,
+cajas sintéticas):
+
+| Campo | Cobertura | Exactitud de aceptadas |
+|---|---|---|
+| Marca | 91.7% | 96.9% |
+| Droga | 75.4% | 97.1% |
+| Dosis | 97.1% | 92.8% |
+
+Identificación completa correcta (los tres campos): **61.8%**. Debilidades
+identificadas: cobertura de droga (el umbral penaliza la droga embebida en la
+fórmula legal) y exactitud de dosis (motivó las reglas de la sección 7).
+
+---
+
+## 6. OCR real: Tesseract + OpenCV (18-jul-2026)
+
+`src/alma_ocr/`: preprocesamiento (OpenCV) + extracción de texto (Tesseract 5.5.2,
+español, con la confianza propia de Tesseract como señal de calidad de captura)
++ `identificar_desde_imagen()`, el pipeline completo foto → identificación.
+
+**Hallazgos de la primera foto real** (caja de IBUPIRAC 600 fotografiada sobre
+un teclado, texto blanco sobre caja azul):
+
+1. **La binarización adaptativa destruyó la lectura** (confianza Tesseract
+   24/100, texto irrecuperable). Contrario a lo esperado según la literatura de
+   preprocesamiento para OCR: los envases usan texto claro sobre fondos de color
+   y patrones decorativos que la binarización convierte en ruido. Tesseract
+   rinde mejor recibiendo escala de grises directa. La binarización se retiró
+   del pipeline por defecto.
+2. **El fondo de la escena contamina la lectura**: Tesseract leía las teclas del
+   teclado. Se agregó detección y recorte de la caja (contorno más grande de la
+   escena, con fallback a imagen completa si la detección no es confiable).
+3. **Configuración de segmentación de Tesseract**: psm 4 (líneas de tamaño
+   variable) rinde muy por encima de psm 6 (bloque uniforme) en cajas, que
+   mezclan tipografías enormes (marca) con diminutas (leyendas).
+
+**Resultado en la foto 1 tras los ajustes**: confianza Tesseract 24→79/100;
+marca IBUPIRAC (conf 0.90) y droga ibuprofeno (conf 0.82) correctas; dosis
+correctamente rechazada con alerta (el OCR leyó "600. ma" — "ma" no es una
+unidad válida y las reglas no inventan unidades).
+
+---
+
+## 7. Reglas de seguridad semántica de la dosis (18-jul-2026)
+
+**Detonante**: en la misma foto real, la variante sin preprocesamiento leyó
+"3%" de un elemento gráfico del diseño. Ese "3%" atravesó todas las defensas:
+el CRF lo etiquetó DOSIS con confianza 0.99 (tiene formato perfecto de dosis) y
+la validación de patrón lo aprobó (es un formato válido). Una dosis inexistente
+aceptada con alta confianza: el modo de falla más peligroso del sistema, no
+anticipado por el diseño original. La validación de formato verifica sintaxis,
+no plausibilidad.
+
+**Reglas incorporadas** al pipeline:
+
+1. **Coherencia**: la dosis solo se informa si la marca o la droga también
+   fueron aceptadas. Una dosis huérfana no aporta información útil (¿dosis de
+   qué?) y es riesgosa.
+2. **Validación cruzada contra el maestro**: la dosis leída debe existir entre
+   las dosis registradas (ANMAT/PAMI) para la marca o la droga identificada.
+   Membresía exacta (sí/no), sin similitud. Si el maestro no registra dosis
+   para ese medicamento, se rechaza por prudencia.
+
+**Defensa en profundidad resultante** — para comunicar una dosis, la lectura
+debe superar cinco filtros: confianza del CRF ≥ umbral, formato válido, ninguna
+etapa generativa, acompañamiento de marca/droga aceptada, y existencia en el
+registro oficial para ese medicamento.
+
+Con esto el dataset maestro cumple tres roles en la arquitectura: fuente de
+entrenamiento de los modelos, léxico del clasificador, y validador semántico de
+la salida.
+
+**Trade-off deliberado**: estas reglas pueden reducir la cobertura de dosis; se
+priorizó exactitud sobre cobertura en el campo de mayor riesgo sanitario.
+
+---
+
+## 8. Primera evaluación con fotos reales y refinamiento de reglas (18-jul-2026)
+
+Se construyó un conjunto de evaluación real: 6 fotos de cajas del botiquín
+(IBUPIRAC 600, ERNEX ROSA, FABOGESIC PLEN, MUPAX, PALDAR H, TAFIROL FORTE) con
+su verdad de referencia etiquetada a mano (`data/fotos/verdad.csv`). La muestra,
+aunque chica, resultó variada: incluye un caso estándar, un compuesto de dos
+principios activos, variantes comerciales no registradas en el maestro
+(ERNEX ROSA, PALDAR H), una dosis ausente del registro (TAFIROL FORTE 650 mg) y
+envases sin concentración clásica (polvo, crema).
+
+**Resultado de la primera pasada** (umbral 0.70, con preprocesamiento): la
+exactitud de marca entre las aceptadas fue **0%**. El análisis por foto reveló
+tres modos de falla no anticipados:
+
+1. **Entidades de basura con alta confianza**: el CRF etiquetó "A 3" (ruido del
+   borde de una caja) como marca y se aceptó con confianza 0.96, porque los
+   tokens cortos y numéricos esquivaban al clasificador de léxico — ninguna
+   validación los tocaba. Análogo en versión leve: "IBUPIRAC 600 SS" y
+   "mupirocina /" (basura adherida a entidades correctas).
+2. **Palabras del léxico que no identifican un medicamento**: "Crema" (de la
+   caja de MUPAX) fue aceptada como marca — la palabra existe en el léxico
+   porque integra nombres de marca, pero sola es una forma farmacéutica.
+   Variante en droga: "sódico" (la sal de "diclofenac sódico") aceptada sola.
+3. **División de probabilidad entre clases equivalentes**: la entrada
+   "Diclofenac" repartía su probabilidad entre las clases "diclofenac" (droga)
+   y "DICLOFENAC" (palabra de marca) — la misma palabra en distinta
+   capitalización — y ninguna alcanzaba el umbral.
+
+**Refinamientos incorporados** (todos determinísticos, sin re-entrenar):
+
+- **Post-filtro de entidades**: se descartan tokens sin letras, cortos o
+  numéricos; cada palabra restante debe ser validada por el clasificador con
+  confianza sobre el umbral; si ninguna sobrevive, la entidad se rechaza.
+- **Stopwords de forma farmacéutica** para marca ("crema", "polvo", "gel", …):
+  una marca compuesta solo por ellas se rechaza.
+- **Stopwords de sales químicas** para droga ("sódico", "clorhidrato",
+  "mesilato", …): se excluyen del valor; si no queda nada, se rechaza.
+- **Agrupación de clases equivalentes en inferencia**: las clases que son la
+  misma palabra normalizada suman sus probabilidades ("Diclofenac" → 0.95).
+- **Dosis compuestas**: la validación cruzada acepta también los componentes de
+  una dosis compuesta del registro ("50/4 mg" habilita "50 mg" y "4 mg"),
+  manteniendo la membresía exacta.
+
+**Resultado tras los refinamientos**: de 16 campos con verdad conocida,
+**9 correctos, 1 incorrecto y 6 rechazos seguros** (con alerta de reintento).
+El único error restante ("PLEN" como marca) se origina en el OCR, que fragmentó
+el logotipo estilizado de "Fabogesic"; su mitigación corresponde a la captura
+guiada en la aplicación móvil. Ningún campo incorrecto de dosis fue aceptado.
+
+Lecturas para la tesis: (a) la evaluación sintética no anticipó ninguno de los
+tres modos de falla — la evaluación con datos reales es insustituible; (b) el
+sistema degrada hacia el rechazo seguro, no hacia la respuesta incorrecta;
+(c) las lagunas del registro oficial (dosis 650 mg inexistente, variantes
+comerciales ausentes) imponen un techo a la cobertura que no depende del
+software propio.
+
+---
+
+## Estado actual y próximos pasos
+
+**Completo**: dataset maestro · CRF entrenado y validado con 5 experimentos ·
+corrector v3 (clasificador) · pipeline de inferencia con umbrales y 5 capas de
+seguridad para la dosis · OCR con preprocesamiento ajustado con evidencia real.
+
+**Pendiente**:
+1. Evaluación real con 30-50 fotos de cajas (`data/fotos/` + `verdad.csv`,
+   notebook 06) — las métricas honestas del sistema.
+2. API (FastAPI): exponer `identificar_desde_imagen` para la app Android.
+3. Integración con la app Flutter (captura asistida + TTS).
