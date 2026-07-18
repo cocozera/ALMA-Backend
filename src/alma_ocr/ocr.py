@@ -19,9 +19,10 @@ import pytesseract
 from alma_model.pipeline import Identificacion, UMBRAL_DEFAULT, identificar
 from alma_ocr.preprocesamiento import cargar, preprocesar
 
-# PSM 6: "bloque uniforme de texto". Las caras de una caja de medicamento se
-# comportan como bloques; es la configuración más estable para este dominio.
-CONFIG_TESSERACT = "--psm 6"
+# PSM 4: "columna de texto con líneas de tamaño variable". Las caras de una caja
+# mezclan tipografías enormes (marca) con chicas (leyendas); en pruebas con fotos
+# reales rindió muy por encima de psm 6 (bloque uniforme).
+CONFIG_TESSERACT = "--psm 4"
 IDIOMA = "spa"
 
 
