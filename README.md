@@ -34,6 +34,17 @@ Fuentes en `data/raw/` (Portal Nacional de Datos Abiertos / PAMI):
 | PAMI farmacias | `pami_farmacias.csv` | 8.390 |
 | PAMI afiliados | `pami_afiliados.xlsx` | 8.390 |
 
+## Pipeline de inferencia
+
+`src/alma_model/pipeline.py` encadena los componentes entrenados: CRF (etiqueta
+tokens con su confianza marginal) → clasificador de léxico (reconoce marca/droga
+dañadas) → reglas determinísticas de dosis → decisión por campo con umbral de
+confianza (default 0.70) y alertas de relectura.
+
+```bash
+PYTHONPATH=src .venv/bin/python -m alma_model.pipeline "TAFIROL Paracetam0l 500 mg"
+```
+
 ## Estructura de datos
 
 ```
