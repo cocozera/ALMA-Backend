@@ -8,7 +8,15 @@ Encadena todos los componentes entrenados:
    de marca/droga dañada por el OCR contra el vocabulario cerrado del maestro.
 3. **Reglas de dosis** (normalizar_dosis): la dosis nunca pasa por un modelo;
    solo normalización determinística + validación de patrón.
-4. **Decisión**: cada campo se acepta solo si su confianza supera el umbral
+4. **Reglas de seguridad semántica** (agregadas tras detectar con una foto real
+   que un "3%" leído del diseño de la caja pasaba todas las defensas con
+   formato válido):
+   - Coherencia: la dosis solo se informa si la marca o la droga también fueron
+     aceptadas — una dosis huérfana es inútil y riesgosa.
+   - Validación cruzada contra el maestro: la dosis leída debe EXISTIR entre
+     las dosis registradas (ANMAT/PAMI) para la marca o droga identificada
+     (búsqueda exacta sí/no, sin similitud).
+5. **Decisión**: cada campo se acepta solo si su confianza supera el umbral
    (default 0.70). Si un campo falla, se agrega una alerta para que la app pida
    una nueva captura de ese dato.
 
@@ -22,6 +30,10 @@ Uso rápido por consola (desde la raíz del repo):
 
 from __future__ import annotations
 
+import csv
+import re
+import unicodedata
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,10 +45,23 @@ from alma_model.features import load_gazetteers, sequence_features
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "models"
+MASTER = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
 UMBRAL_DEFAULT = 0.70
 
 _cache: dict = {}
+
+
+def _norm(texto: str) -> str:
+    texto = "".join(
+        c for c in unicodedata.normalize("NFD", texto.lower())
+        if unicodedata.category(c) != "Mn"
+    )
+    return re.sub(r"\s+", " ", texto.replace(",", ".")).strip()
+
+
+def _norm_dosis(texto: str) -> str:
+    return _norm(texto).replace(" ", "")
 
 
 def _modelos():
@@ -47,6 +72,25 @@ def _modelos():
             MODELS / "clasificador_lexico"
         )
         _cache["gazetteers"] = load_gazetteers()
+
+        # Índice para la validación cruzada de dosis: qué dosis existen en el
+        # maestro para cada palabra de marca y cada principio activo.
+        dosis_por_marca: dict[str, set] = defaultdict(set)
+        dosis_por_droga: dict[str, set] = defaultdict(set)
+        with open(MASTER, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if not row["dosis"]:
+                    continue
+                dosis = _norm_dosis(row["dosis"])
+                for palabra in row["nombre_comercial"].split():
+                    palabra = palabra.strip("()[]{},.;:")
+                    if len(palabra) >= 3 and not palabra.isdigit():
+                        dosis_por_marca[_norm(palabra)].add(dosis)
+                for mencion in re.split(r"\s*\+\s*", row["principio_activo"]):
+                    if mencion.strip():
+                        dosis_por_droga[_norm(mencion)].add(dosis)
+        _cache["dosis_por_marca"] = dict(dosis_por_marca)
+        _cache["dosis_por_droga"] = dict(dosis_por_droga)
     return _cache
 
 
@@ -162,14 +206,48 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         texto_original = " ".join(palabras)
         dosis, valida = normalizar_dosis(texto_original)
         if valida and conf_crf >= umbral:
+            valida, motivo = _validar_dosis_semantica(resultado, dosis)
+        else:
+            motivo = "No se pudo leer la dosis con claridad, volvé a intentar"
+        if valida:
             resultado.dosis = Campo(dosis, conf_crf, texto_original)
         else:
             resultado.dosis = Campo(None, conf_crf, texto_original)
-            resultado.alertas.append(
-                "No se pudo leer la dosis con claridad, volvé a intentar"
-            )
+            resultado.alertas.append(motivo)
 
     return resultado
+
+
+def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[bool, str]:
+    """Reglas de seguridad semántica sobre una dosis bien formada.
+
+    1. Coherencia: sin marca ni droga aceptadas, la dosis no se informa.
+    2. Validación cruzada: la dosis debe existir en el maestro para la marca o
+       la droga identificada (membresía exacta, sin similitud). Si el maestro no
+       registra ninguna dosis para ese medicamento, se rechaza por prudencia:
+       no poder verificar equivale a no verificar.
+    """
+    m = _modelos()
+    marca_ok = resultado.marca is not None and resultado.marca.valor is not None
+    droga_ok = resultado.droga is not None and resultado.droga.valor is not None
+    if not marca_ok and not droga_ok:
+        return False, (
+            "Se leyó una dosis pero no la marca ni la droga; volvé a intentar"
+        )
+
+    conocidas: set[str] = set()
+    if marca_ok:
+        for palabra in resultado.marca.valor.split():
+            conocidas |= m["dosis_por_marca"].get(_norm(palabra), set())
+    if droga_ok:
+        conocidas |= m["dosis_por_droga"].get(_norm(resultado.droga.valor), set())
+
+    if _norm_dosis(dosis) in conocidas:
+        return True, ""
+    return False, (
+        "La dosis leída no coincide con las registradas para este medicamento, "
+        "volvé a intentar"
+    )
 
 
 def _demo(texto: str, umbral: float = UMBRAL_DEFAULT) -> None:
