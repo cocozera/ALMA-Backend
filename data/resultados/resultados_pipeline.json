@@ -1,0 +1,20 @@
+{
+  "umbral": 0.7,
+  "medicamentos_test": 1187,
+  "por_campo": {
+    "marca": {
+      "cobertura": 0.9166,
+      "exactitud_aceptadas": 0.9688
+    },
+    "droga": {
+      "cobertura": 0.754,
+      "exactitud_aceptadas": 0.9709
+    },
+    "dosis": {
+      "cobertura": 0.9705,
+      "exactitud_aceptadas": 0.9278
+    }
+  },
+  "identificacion_completa": 0.6179,
+  "nota": "evaluación sintética (mismo generador que el entrenamiento); la evaluación honesta es con fotos reales"
+}
