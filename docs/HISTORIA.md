@@ -400,14 +400,44 @@ confirmando el aporte de la etapa OpenCV. Resultados centrales:
 
 ---
 
+## 10. API HTTP (FastAPI) (21-jul-2026)
+
+Con el pipeline validado sobre fotos reales, se expuso el backend como servicio
+HTTP para que la aplicación Android (Flutter) lo consuma. Módulo `src/alma_api/`
+sobre FastAPI:
+
+- `GET /salud`: estado del servicio y modelos cargados.
+- `POST /identificar`: recibe la foto de la caja (multipart) y devuelve la
+  identificación estructurada (marca, droga, dosis) con la confianza de cada
+  campo, las alertas de relectura, la confianza de lectura de Tesseract y el
+  texto crudo del OCR (para trazabilidad). Parámetros opcionales de umbral de
+  confianza y de activación del preprocesamiento.
+
+La imagen se procesa en memoria (sin escribir a disco): los bytes recibidos se
+decodifican con OpenCV y se pasan al mismo pipeline usado en la evaluación. Los
+modelos se cargan una sola vez al iniciar el proceso (carga perezosa cacheada).
+Se validan tipo de archivo (JPEG/PNG/WebP), tamaño máximo e integridad de la
+imagen, devolviendo códigos HTTP apropiados (415, 413, 400). FastAPI genera la
+documentación interactiva (OpenAPI/Swagger) en `/docs`.
+
+Verificado end-to-end con fotos reales del conjunto de evaluación: la API
+responde con la misma identificación que el pipeline local, incluidas las
+alertas de seguridad (p. ej. dosis de IBUPIRAC rechazada por baja confianza del
+OCR). Con esto el backend queda completo de extremo a extremo:
+foto → preprocesamiento → OCR → clasificación → validación → respuesta JSON.
+
+---
+
 ## Estado actual y próximos pasos
 
-**Completo**: dataset maestro · CRF entrenado y validado con 5 experimentos ·
-corrector v3 (clasificador) · pipeline de inferencia con umbrales y 5 capas de
-seguridad para la dosis · OCR con preprocesamiento ajustado con evidencia real.
+**Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
+validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipeline
+de inferencia con umbrales y capas de seguridad para la dosis · OCR con
+preprocesamiento ajustado con evidencia real · evaluación sobre 29 fotos reales
+(droga y dosis con 100% de exactitud entre las aceptadas) · API HTTP (FastAPI).
 
 **Pendiente**:
-1. Evaluación real con 30-50 fotos de cajas (`data/fotos/` + `verdad.csv`,
-   notebook 06) — las métricas honestas del sistema.
-2. API (FastAPI): exponer `identificar_desde_imagen` para la app Android.
-3. Integración con la app Flutter (captura asistida + TTS).
+1. Ampliar el conjunto de fotos hacia 30-50 para robustecer las métricas finales.
+2. Mitigación de la lectura de marca (cuello de botella): captura guiada e
+   información parcial, del lado de la aplicación.
+3. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
