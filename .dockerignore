@@ -1,0 +1,16 @@
+# Todo lo que no hace falta dentro de la imagen (mantiene el build liviano)
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+CONTEXTO.md
+notebooks/
+docs/
+data/raw/
+data/entrenamiento/
+data/resultados/
+data/fotos/
+models/corrector_ocr/
+requirements.txt
+README.md

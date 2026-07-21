@@ -32,6 +32,18 @@ PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
 curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"
 ```
 
+### Despliegue con Docker
+
+El backend se empaqueta en un contenedor (incluye Tesseract y el idioma español),
+por lo que no hace falta instalar dependencias del sistema a mano:
+
+```bash
+docker compose up --build
+```
+
+La API queda en `http://localhost:8000`. Ver `docs/arquitectura.md` para los
+diagramas de arquitectura y flujo.
+
 ## Setup
 
 ```bash
