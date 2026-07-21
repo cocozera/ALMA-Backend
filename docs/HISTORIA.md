@@ -341,6 +341,32 @@ reintento por campo en la aplicación, y comunicación de información parcial
 
 ---
 
+## 9. Ampliación del conjunto de evaluación y ajustes finos (21-jul-2026)
+
+Se amplió el conjunto de fotos reales de 6 a 29 cajas (`data/fotos/`), abarcando
+más laboratorios, formas farmacéuticas (comprimidos, cremas, gotas óticas,
+cápsulas blandas, sobres) y varios compuestos de dos o tres principios activos
+(Ibupirac Migra, Pausafren-T, Sertal Compuesto, Sincerum, Next T-Forte). El
+`verdad.csv` se etiquetó verificando cada caja contra el registro maestro.
+
+Dos ajustes incorporados a partir del lote de 14 fotos:
+
+1. **Limpieza de puntuación de bordes** en el reconocimiento de entidades: el OCR
+   adhiere comillas, símbolos ® y puntos a las palabras ("ALERCAS\"",
+   "Reliverán"", "Enantyum®"), lo que hundía la confianza del clasificador sobre
+   marcas legibles. Se recortan los signos de los extremos antes de clasificar,
+   recuperando marcas antes perdidas.
+2. **Convención de compuestos en la evaluación**: la verdad de referencia admite
+   varias drogas separadas por "|" (un envase de dos principios activos se
+   considera acertado si el sistema reconoce cualquiera de ellos), reflejando que
+   leer una de las dos drogas de un compuesto es un resultado correcto.
+
+Estas cajas ampliadas incorporan además casos de control adicionales sin registro
+exacto en el maestro (Geniol Forte 650 mg, Next T-Forte), que permiten seguir
+midiendo el comportamiento del sistema ante lagunas del vademécum.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Completo**: dataset maestro · CRF entrenado y validado con 5 experimentos ·
