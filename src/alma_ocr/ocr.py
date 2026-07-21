@@ -56,7 +56,17 @@ def identificar_desde_imagen(
     Devuelve (identificacion, texto_ocr, confianza_ocr). `con_preprocesamiento`
     en False permite medir el aporte del preprocesamiento en la evaluación.
     """
-    imagen = cargar(path)
+    return identificar_desde_array(cargar(path), umbral, con_preprocesamiento)
+
+
+def identificar_desde_array(
+    imagen: np.ndarray,
+    umbral: float = UMBRAL_DEFAULT,
+    con_preprocesamiento: bool = True,
+) -> tuple[Identificacion, str, float]:
+    """Igual que identificar_desde_imagen pero desde una imagen ya en memoria
+    (BGR de OpenCV). Lo usa la API, que recibe los bytes de la foto sin tocar
+    disco."""
     if con_preprocesamiento:
         imagen = preprocesar(imagen)
     texto, confianza_ocr = extraer_texto(imagen)

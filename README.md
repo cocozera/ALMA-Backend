@@ -9,9 +9,28 @@ autónoma de medicamentos a partir del texto OCR de sus envases.
    Nacional de Medicamentos y los dos listados de PAMI (farmacias y afiliados) en un
    único CSV normalizado y deduplicado.
 2. **Modelo de clasificación** (`src/alma_model/`): CRF con etiquetado BIO que
-   distingue `MARCA`, `DROGA` y `DOSIS` del ruido en el texto extraído por OCR.
-3. **API** (próximamente): FastAPI que recibe la imagen/texto, corre OCR + modelo y
-   devuelve la información estructurada del medicamento.
+   distingue `MARCA`, `DROGA` y `DOSIS` del ruido en el texto extraído por OCR,
+   más un clasificador de léxico que corrige las palabras dañadas por el OCR y
+   reglas de validación contra el registro.
+3. **OCR** (`src/alma_ocr/`): preprocesamiento con OpenCV + Tesseract (español).
+4. **API** (`src/alma_api/`): FastAPI que recibe la foto, corre OCR + modelos y
+   devuelve la identificación estructurada del medicamento.
+
+## API
+
+```bash
+PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
+```
+
+- `GET /salud` — estado del servicio.
+- `POST /identificar` — recibe una imagen (multipart, campo `imagen`) y devuelve
+  marca, droga y dosis con sus confianzas y las alertas de relectura. Parámetros
+  opcionales: `umbral` (0-1) y `preprocesar` (bool).
+- Documentación interactiva en `http://localhost:8000/docs`.
+
+```bash
+curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"
+```
 
 ## Setup
 
