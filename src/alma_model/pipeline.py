@@ -171,6 +171,7 @@ FORMAS_FARMACEUTICAS = {
     "capsulas", "solucion", "suspension", "gotas", "unguento", "pomada",
     "locion", "aerosol", "spray", "shampoo", "ovulos", "supositorios",
     "inyectable", "oral", "nasal", "forte", "plus", "duo", "pediatrico",
+    "blanda", "blandas", "vitamina",  # falla real: "BLANDA"/"VITAMINA" como marca
 }
 
 # Sales y modificadores químicos: acompañan al principio activo en el envase
