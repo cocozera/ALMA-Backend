@@ -428,13 +428,38 @@ foto → preprocesamiento → OCR → clasificación → validación → respues
 
 ---
 
+## 11. Empaquetado y despliegue (Docker) (21-jul-2026)
+
+Se empaquetó el backend en un contenedor Docker para un despliegue reproducible.
+La motivación principal es que **Tesseract es una dependencia del sistema** (no un
+paquete de Python): el contenedor incluye Tesseract, el paquete de idioma español,
+las dependencias de Python y los modelos entrenados, de modo que el servicio se
+levanta con un solo comando (`docker compose up --build`) en cualquier servidor.
+
+Decisiones de empaquetado: se separó un `requirements-api.txt` con solo las
+dependencias de ejecución (sin las herramientas de entrenamiento como Jupyter o
+matplotlib) y se instala PyTorch en su versión CPU-only, evitando descargar las
+librerías de CUDA (~2 GB) que no se usan al servir en un servidor sin GPU. La
+imagen copia únicamente el código, los dos modelos vigentes (CRF y clasificador),
+el dataset maestro y los gazetteers.
+
+Los diagramas de arquitectura (cliente–servidor) y de flujo de decisión quedaron
+documentados en `docs/arquitectura.md`. La decisión arquitectónica de fondo: el
+modelo se ejecuta **en el servidor**, no en el teléfono; la aplicación móvil solo
+captura la imagen y reproduce el resultado por voz (TTS on-device). Esto implica
+que el sistema requiere conexión a internet, limitación que se declara en el
+alcance.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
 validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipeline
 de inferencia con umbrales y capas de seguridad para la dosis · OCR con
 preprocesamiento ajustado con evidencia real · evaluación sobre 29 fotos reales
-(droga y dosis con 100% de exactitud entre las aceptadas) · API HTTP (FastAPI).
+(droga y dosis con 100% de exactitud entre las aceptadas) · API HTTP (FastAPI) ·
+empaquetado en Docker.
 
 **Pendiente**:
 1. Ampliar el conjunto de fotos hacia 30-50 para robustecer las métricas finales.

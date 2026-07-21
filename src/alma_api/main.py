@@ -17,13 +17,28 @@ Documentación interactiva: http://localhost:8000/docs
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
+from alma_api.dependencias import usuario_opcional
+from alma_api.routers import auth as auth_router
+from alma_api.routers import usuario as usuario_router
+from alma_db import models
+from alma_db.database import crear_tablas, get_db
 from alma_model.pipeline import Campo, Identificacion, UMBRAL_DEFAULT, _modelos
 from alma_ocr.ocr import identificar_desde_array
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    crear_tablas()  # crea las tablas de usuario si no existen
+    yield
+
 
 app = FastAPI(
     title="ALMA — API de identificación de medicamentos",
@@ -33,8 +48,12 @@ app = FastAPI(
         "foto de su envase, para personas con discapacidad visual o dificultades "
         "lectoras."
     ),
-    version="1.0.0",
+    version="1.1.0",
+    lifespan=lifespan,
 )
+
+app.include_router(auth_router.router)
+app.include_router(usuario_router.router)
 
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB
@@ -104,12 +123,18 @@ async def identificar_endpoint(
     preprocesar: bool = Query(
         True, description="Aplicar preprocesamiento de imagen (OpenCV) antes del OCR.",
     ),
+    usuario: models.Usuario | None = Depends(usuario_opcional),
+    db: Session = Depends(get_db),
 ) -> Respuesta:
     """Recibe la foto de una caja y devuelve la identificación del medicamento.
 
     Cada campo (marca, droga, dosis) se acepta solo si supera el umbral de
     confianza; si no, se devuelve `valor: null` y una alerta pidiendo repetir la
     captura. La dosis, además, se valida contra el registro oficial (ANMAT/PAMI).
+
+    Funciona con o sin sesión: si el request trae un token válido, la
+    identificación se guarda en el historial del usuario (solo el resultado
+    estructurado, nunca la imagen ni el texto OCR).
     """
     if imagen.content_type not in TIPOS_IMAGEN:
         raise HTTPException(
@@ -127,4 +152,17 @@ async def identificar_endpoint(
         raise HTTPException(status_code=400, detail="No se pudo decodificar la imagen.")
 
     ident, texto, conf_ocr = identificar_desde_array(arr, umbral, preprocesar)
+
+    # Si hay usuario autenticado, se guarda solo el resultado estructurado.
+    # La imagen y el texto OCR crudo NO se persisten (dato de salud sensible).
+    if usuario is not None:
+        db.add(models.Historial(
+            usuario_id=usuario.id,
+            marca=ident.marca.valor if ident.marca else None,
+            droga=ident.droga.valor if ident.droga else None,
+            dosis=ident.dosis.valor if ident.dosis else None,
+            confiable=ident.confiable,
+        ))
+        db.commit()
+
     return Respuesta.desde(ident, texto, conf_ocr)

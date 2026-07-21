@@ -1,0 +1,43 @@
+# Levanta el backend de ALMA con un solo comando:
+#   docker compose up --build
+# La API queda disponible en http://localhost:8000 (documentación en /docs).
+# Incluye la base de datos PostgreSQL para los datos de usuario.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: alma
+      POSTGRES_PASSWORD: alma
+      POSTGRES_DB: alma
+    volumes:
+      - alma_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alma"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  alma-api:
+    build: .
+    image: alma-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://alma:alma@db:5432/alma
+      # En producción, definir un valor secreto y aleatorio:
+      ALMA_SECRET_KEY: ${ALMA_SECRET_KEY:-dev-secret-cambiar-en-produccion}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/salud')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  alma_pgdata:
