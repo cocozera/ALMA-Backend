@@ -195,6 +195,9 @@ def _reconocer_entidad(
 
     Filtro (falla real: "A 3" aceptada como marca con conf 0.96 porque los
     tokens cortos y numéricos esquivaban al clasificador):
+    0. Se limpia la puntuación de los bordes de cada token: el OCR pega comillas,
+       símbolos ® y puntos al final ("ALERCAS\"", "Reliverán”", "Enantyum®"), lo
+       que hundía la confianza del clasificador sobre marcas legibles.
     1. Se descartan tokens sin letras, de menos de 3 caracteres o numéricos
        (basura de OCR: "/", "SS", "600" pegado a la marca).
     2. Cada palabra restante se clasifica contra el léxico; las que no alcanzan
@@ -205,8 +208,9 @@ def _reconocer_entidad(
     Devuelve (valor reconocido o None, confianza = mínimo de las conservadas).
     """
     m = _modelos()
+    limpias = (p.strip("\"'“”®™*.,;:/|()[]{}¡!¿?-_") for p in palabras)
     candidatas = [
-        p for p in palabras
+        p for p in limpias
         if len(p) >= 3 and any(c.isalpha() for c in p) and not p.isdigit()
     ]
     if not candidatas:
