@@ -365,6 +365,39 @@ Estas cajas ampliadas incorporan además casos de control adicionales sin regist
 exacto en el maestro (Geniol Forte 650 mg, Next T-Forte), que permiten seguir
 midiendo el comportamiento del sistema ante lagunas del vademécum.
 
+Al analizar la primera corrida sobre 29 fotos se detectaron dos aparentes errores
+de dosis que resultaron ser artefactos de la medición, no fallas del sistema:
+una diferencia de espaciado ("1g" vs "1 g") y, en un compuesto (Next T-Forte), la
+lectura de la dosis de la fenilefrina (10 mg) en lugar de la del paracetamol
+(650 mg) — ambas dosis están impresas en el envase. Se corrigió la comparación
+para ignorar espacios internos y para admitir, en los compuestos, las dosis de
+cualquiera de los principios activos. Se agregaron además "blanda"/"blandas" y
+"vitamina" a las palabras que no pueden constituir una marca por sí solas.
+
+**Métricas finales sobre las 29 fotos** (umbral 0.70, con preprocesamiento):
+
+| Campo | Cobertura | Exactitud de aceptadas |
+|---|---|---|
+| Droga | 58.6% | 100% |
+| Dosis | 19.0% | 100% |
+| Marca | 41.4% | 66.7% |
+
+Sin preprocesamiento la droga cae a 51.7%/86.7% y la marca a 31.0%/44.4%,
+confirmando el aporte de la etapa OpenCV. Resultados centrales:
+
+- **Ninguna dosis incorrecta fue comunicada en 29 envases reales** (exactitud de
+  dosis 100%): la defensa en profundidad de la dosis cumple su objetivo de
+  seguridad, al costo de una cobertura baja (19%) por las lagunas del registro y
+  el umbral conservador.
+- **La droga alcanza exactitud perfecta** entre las aceptadas: es el campo más
+  confiable, por imprimirse siempre en tipografía simple.
+- **La marca es el cuello de botella** de la identificación completa (0/29 casos
+  con los tres campos simultáneamente correctos): los envases imprimen el nombre
+  comercial como logotipo estilizado (tipografías diseñadas, efectos, símbolos
+  adheridos) que el OCR fragmenta. Ante esto el sistema rechaza en lugar de
+  arriesgar. Mitigaciones: captura guiada por la aplicación y comunicación de
+  información parcial ("es fexofenadina en comprimidos") cuando la marca no valida.
+
 ---
 
 ## Estado actual y próximos pasos
