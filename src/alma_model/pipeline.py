@@ -174,6 +174,27 @@ FORMAS_FARMACEUTICAS = {
     "blanda", "blandas", "vitamina",  # falla real: "BLANDA"/"VITAMINA" como marca
 }
 
+# Laboratorios: el logotipo del fabricante aparece en el envase y el OCR lo puede
+# tomar como parte de la marca. Un nombre de laboratorio solo no identifica un
+# medicamento (fallas reales: "RAFFO" en Aerotina, "LAZAR" en Mupax,
+# "MONTPELLIER" en T4, aceptados como marca).
+LABORATORIOS = {
+    "raffo", "lazar", "montpellier", "gador", "roemmers", "elea", "bago",
+    "casasco", "bernabo", "pfizer", "gsk", "sanofi", "bayer", "richmond",
+    "sidus", "denver", "finadiet", "klonal", "microsules", "biosintex", "poen",
+    "cassara", "dominguez", "siegfried", "genomma", "pasteur", "baliarda",
+    "craveri", "aspen", "temis", "phoenix", "tuteur", "andromaco", "raymos",
+    "sandoz", "teva", "adium", "northia", "investi", "fabra", "duncan", "trb",
+    "laboratorios", "bernabo", "soubeiran", "chobet", "cassara",
+}
+
+# Palabras genéricas del envase que no forman parte de ninguna marca (basura de
+# OCR aceptada: "para", "GOTAS para").
+PALABRAS_NO_MARCA = {
+    "para", "con", "sin", "gota", "uso", "via", "cada", "del", "los", "las",
+    "por", "una", "cont", "neto", "contenido",
+}
+
 # Sales y modificadores químicos: acompañan al principio activo en el envase
 # ("diclofenac sódico") pero no son la droga (falla real: "sódico" solo,
 # aceptado como droga en la foto de FABOGESIC PLEN).
@@ -253,7 +274,10 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
             continue
         palabras, conf_crf = max(entidades[campo], key=lambda e: e[1])
         texto_original = " ".join(palabras)
-        excluir = SALES_QUIMICAS if campo == "DROGA" else None
+        if campo == "DROGA":
+            excluir = SALES_QUIMICAS
+        else:  # MARCA: se descartan laboratorios y palabras genéricas del envase
+            excluir = LABORATORIOS | PALABRAS_NO_MARCA
         valor, conf_clf = _reconocer_entidad(palabras, umbral, excluir)
         confianza = min(conf_crf, conf_clf)
         # Una marca compuesta solo por formas farmacéuticas no identifica nada.
