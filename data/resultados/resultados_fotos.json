@@ -1,33 +1,62 @@
 {
-  "con_preprocesamiento": {
+  "global": {
     "marca": {
-      "cobertura": 0.4574,
-      "exactitud_aceptadas": 0.5116
+      "cobertura": 0.4043,
+      "exactitud_estricta": 0.5526,
+      "exactitud_nucleo": 0.8421
     },
     "droga": {
       "cobertura": 0.4086,
-      "exactitud_aceptadas": 0.9211
+      "exactitud_estricta": 0.9211
     },
     "dosis": {
       "cobertura": 0.2586,
-      "exactitud_aceptadas": 0.9333
-    },
-    "identificacion_completa": 0.0106
+      "exactitud_estricta": 1.0
+    }
   },
-  "sin_preprocesamiento": {
+  "dev": {
     "marca": {
-      "cobertura": 0.3936,
-      "exactitud_aceptadas": 0.4054
+      "cobertura": 0.3788,
+      "exactitud_estricta": 0.6,
+      "exactitud_nucleo": 0.88
+    },
+    "droga": {
+      "cobertura": 0.4091,
+      "exactitud_estricta": 0.8889
+    },
+    "dosis": {
+      "cobertura": 0.2857,
+      "exactitud_estricta": 1.0
+    }
+  },
+  "test": {
+    "marca": {
+      "cobertura": 0.4643,
+      "exactitud_estricta": 0.4615,
+      "exactitud_nucleo": 0.7692
+    },
+    "droga": {
+      "cobertura": 0.4074,
+      "exactitud_estricta": 1.0
+    },
+    "dosis": {
+      "cobertura": 0.1875,
+      "exactitud_estricta": 1.0
+    }
+  },
+  "global_sin_preprocesamiento": {
+    "marca": {
+      "cobertura": 0.3723,
+      "exactitud_estricta": 0.4286
     },
     "droga": {
       "cobertura": 0.4409,
-      "exactitud_aceptadas": 0.8537
+      "exactitud_estricta": 0.8537
     },
     "dosis": {
       "cobertura": 0.2586,
-      "exactitud_aceptadas": 0.8667
-    },
-    "identificacion_completa": 0.0106
+      "exactitud_estricta": 0.9333
+    }
   },
   "fotos": 94,
   "umbral": 0.7
