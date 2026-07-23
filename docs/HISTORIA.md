@@ -452,6 +452,50 @@ alcance.
 
 ---
 
+## 12. Base de datos de usuarios y privacidad (21-jul-2026)
+
+Con la incorporación de una aplicación con frontend, se agregó la capa de datos
+de usuario. Se distinguen **dos almacenes de datos con propósitos opuestos**:
+
+- **Catálogo de medicamentos** (dataset maestro): read-only, se carga en memoria.
+- **Datos de usuario**: read-write, relacional, en **PostgreSQL** (SQLAlchemy).
+
+Modelo de datos (cuatro entidades): `usuarios` (cuenta y credenciales),
+`preferencias` (accesibilidad: velocidad de voz, idioma, tamaño de texto),
+`historial` (medicamentos identificados) y `guardados` ("mis medicamentos").
+Autenticación por token JWT; las contraseñas se almacenan solo como hash bcrypt.
+
+### Decisión de privacidad (dato de salud sensible)
+
+Los medicamentos que consume una persona son **datos de salud**, categoría
+"sensible" según la **Ley 25.326 de Protección de Datos Personales** de Argentina.
+En consecuencia se aplicó **minimización de datos**, reflejada directamente en el
+esquema de la base:
+
+- **No se almacenan las imágenes** de los envases capturados.
+- **No se almacena el texto crudo del OCR.**
+- Solo se persiste el **resultado estructurado mínimo** (marca, principio activo,
+  dosis) necesario para las funciones de historial y medicamentos guardados.
+
+No existe ninguna columna para imágenes ni para texto OCR: la decisión es
+estructural, no una convención que pueda incumplirse por accidente. La imagen se
+procesa en memoria durante la identificación y se descarta al terminar el request.
+
+### Diseño centrado en el usuario objetivo
+
+La identificación (`POST /identificar`) **funciona con o sin sesión**: si el
+request trae un token válido, el resultado se guarda en el historial; si no, la
+identificación funciona igual de forma anónima. Esta decisión evita que el login
+sea una barrera de entrada para el uso principal de la app (escanear y escuchar),
+crítico para un usuario con discapacidad visual.
+
+La API expone doce endpoints: identificación, salud, registro/login, y la gestión
+de perfil, preferencias, historial y guardados. El aislamiento entre usuarios
+está garantizado (cada usuario solo accede a sus propios datos), verificado con
+pruebas de extremo a extremo.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
@@ -459,6 +503,7 @@ validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipelin
 de inferencia con umbrales y capas de seguridad para la dosis · OCR con
 preprocesamiento ajustado con evidencia real · evaluación sobre 29 fotos reales
 (droga y dosis con 100% de exactitud entre las aceptadas) · API HTTP (FastAPI) ·
+base de datos de usuarios (PostgreSQL) con minimización de datos sensibles ·
 empaquetado en Docker.
 
 **Pendiente**:

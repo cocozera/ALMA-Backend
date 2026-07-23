@@ -14,3 +14,6 @@ data/fotos/
 models/corrector_ocr/
 requirements.txt
 README.md
+alma_dev.db
+alma_test.db
+*.db

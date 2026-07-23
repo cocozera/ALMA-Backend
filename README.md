@@ -25,8 +25,18 @@ PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
 - `GET /salud` — estado del servicio.
 - `POST /identificar` — recibe una imagen (multipart, campo `imagen`) y devuelve
   marca, droga y dosis con sus confianzas y las alertas de relectura. Parámetros
-  opcionales: `umbral` (0-1) y `preprocesar` (bool).
+  opcionales: `umbral` (0-1) y `preprocesar` (bool). Funciona con o sin sesión:
+  con token válido, guarda el resultado en el historial del usuario.
+- `POST /auth/registro`, `POST /auth/login` — cuentas de usuario (token JWT).
+- `GET/PUT /usuario/preferencias`, `GET /usuario/historial`,
+  `GET/POST/DELETE /usuario/guardados` — datos del usuario autenticado.
 - Documentación interactiva en `http://localhost:8000/docs`.
+
+### Privacidad
+
+La base de datos de usuario **no almacena imágenes ni el texto crudo del OCR**
+(datos de salud sensibles, Ley 25.326): solo el resultado estructurado mínimo
+(marca, droga, dosis). Ver `docs/arquitectura.md`.
 
 ```bash
 curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"

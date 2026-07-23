@@ -3,5 +3,8 @@ __pycache__/
 *.pyc
 .DS_Store
 
+# Bases de datos locales de desarrollo (la de producción es PostgreSQL)
+*.db
+
 CONTEXTO.md
 .claude/

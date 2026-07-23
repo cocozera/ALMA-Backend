@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph Servidor["🖥️ Backend (contenedor Docker)"]
-        api["API FastAPI<br/>POST /identificar"]
+        api["API FastAPI<br/>/identificar · /auth · /usuario"]
         subgraph Pipeline["Pipeline de identificación"]
             prep["Preprocesamiento<br/>OpenCV"]
             ocr["OCR<br/>Tesseract (español)"]
@@ -23,7 +23,8 @@ flowchart TB
             clf["Clasificador de léxico<br/>corrige palabras dañadas"]
             val["Reglas de validación<br/>+ umbrales de confianza"]
         end
-        datos[("Dataset maestro<br/>ANMAT + PAMI<br/>5.946 medicamentos")]
+        datos[("Dataset maestro<br/>ANMAT + PAMI<br/>5.946 medicamentos<br/>(read-only, en memoria)")]
+        userdb[("PostgreSQL<br/>usuarios · preferencias<br/>historial · guardados<br/>(sin imágenes ni OCR)")]
     end
 
     cam -->|"foto (HTTP)"| api
@@ -31,8 +32,13 @@ flowchart TB
     datos -.->|"léxico + validación de dosis"| clf
     datos -.-> val
     val -->|"JSON: marca, droga, dosis,<br/>confianzas y alertas"| api
+    api <-->|"solo resultado estructurado<br/>si hay sesión"| userdb
     api -->|"respuesta (HTTP)"| tts
 ```
+
+Nota de privacidad: la base de datos de usuario **no almacena las imágenes ni el
+texto crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
+resultado estructurado mínimo. La imagen se procesa en memoria y se descarta.
 
 ## Flujo de datos y decisión
 
@@ -77,11 +83,62 @@ oficial de medicamentos:
 3. **Validación**: la dosis leída debe existir en el registro para el medicamento
    identificado; en caso contrario, se rechaza.
 
+## Modelo de datos (base de usuarios, PostgreSQL)
+
+Nótese la ausencia deliberada de columnas para imágenes o texto OCR: la
+minimización de datos sensibles es estructural.
+
+```mermaid
+erDiagram
+    USUARIOS ||--o| PREFERENCIAS : tiene
+    USUARIOS ||--o{ HISTORIAL : registra
+    USUARIOS ||--o{ GUARDADOS : guarda
+
+    USUARIOS {
+        int id PK
+        string email UK
+        string password_hash
+        string nombre
+        datetime creado_en
+    }
+    PREFERENCIAS {
+        int id PK
+        int usuario_id FK
+        float velocidad_voz
+        string idioma
+        string tamano_texto
+    }
+    HISTORIAL {
+        int id PK
+        int usuario_id FK
+        datetime fecha
+        string marca
+        string droga
+        string dosis
+        bool confiable
+    }
+    GUARDADOS {
+        int id PK
+        int usuario_id FK
+        string marca
+        string droga
+        string dosis
+        string alias
+        text notas
+        datetime creado_en
+    }
+```
+
+El **catálogo de medicamentos** (dataset maestro) es un almacén separado, de solo
+lectura, que no forma parte de esta base relacional: se carga en memoria al
+iniciar el servicio.
+
 ## Componentes del backend (código)
 
 | Módulo | Responsabilidad |
 |---|---|
-| `src/alma_api/` | API HTTP (FastAPI): recibe la foto, devuelve la identificación. |
+| `src/alma_api/` | API HTTP (FastAPI): endpoints de identificación, autenticación y usuario. |
+| `src/alma_db/` | Base de datos de usuarios (SQLAlchemy): modelos, auth (JWT/bcrypt), esquemas. |
 | `src/alma_ocr/` | Preprocesamiento de imagen (OpenCV) y OCR (Tesseract). |
 | `src/alma_model/pipeline.py` | Orquesta CRF + clasificador + validación + decisión. |
 | `src/alma_model/features.py` | Features del CRF (léxicas, de dominio, contexto). |

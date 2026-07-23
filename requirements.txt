@@ -13,3 +13,8 @@ fastapi==0.139.2
 uvicorn==0.51.0
 python-multipart==0.0.32
 pydantic==2.13.4
+sqlalchemy==2.0.51
+psycopg2-binary==2.9.12
+bcrypt==5.0.0
+pyjwt==2.13.0
+email-validator==2.3.0
