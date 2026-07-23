@@ -12,7 +12,7 @@ scikit-learn==1.8.1
 sklearn-crfsuite==0.5.0
 joblib==1.5.3
 sqlalchemy==2.0.51
-psycopg2-binary==2.9.11
+psycopg2-binary==2.9.12
 bcrypt==5.0.0
-pyjwt==2.11.0
-email-validator==2.4.0
+pyjwt==2.13.0
+email-validator==2.3.0
