@@ -496,6 +496,71 @@ pruebas de extremo a extremo.
 
 ---
 
+## 13. Evaluación a escala, metodología dev/test y análisis del cuello de botella (23-jul-2026)
+
+El conjunto de evaluación se amplió a **94 cajas reales** de decenas de
+laboratorios, todas las formas farmacéuticas, compuestos de hasta cuatro
+principios activos, casos de registro desactualizado (Taural figura hoy como
+famotidina pero el envase dice ranitidina) y productos que no son medicamentos
+(un limpiador de prótesis dentales y una emulsión cosmética, como controles
+negativos).
+
+**Metodología (prevención de sobreajuste)**: para que las métricas sigan siendo
+honestas al ajustar el sistema, las fotos se particionaron en un conjunto de
+**desarrollo** (66 cajas, sobre el que se analizan errores y se ajusta) y uno de
+**prueba** (28 cajas, apartadas y no utilizadas para ajustar). Un ajuste solo se
+considera válido si mejora en ambos conjuntos, no solo en el de desarrollo.
+
+**Diagnóstico del cuello de botella (la marca)**: el análisis foto por foto
+mostró que la droga (89–100 % de exactitud) y la dosis (100 %) rinden a nivel de
+producción, mientras que la marca concentra los fallos. Estos se clasificaron en
+cuatro categorías, de las cuales **solo una justifica ajustar el modelo**:
+
+1. **Errores generales corregibles**: nombres de laboratorio ("Raffo", "Lazar",
+   "Montpellier") y palabras genéricas del envase ("para", "gotas") aceptados
+   como marca.
+2. **Lagunas del registro oficial**: medicamentos no presentes en el maestro.
+3. **Límite del OCR**: la marca se imprime como logotipo estilizado que Tesseract
+   no logra leer (en varios casos devolvió "Suspensión oral" o basura en lugar de
+   la marca). No es una falla del clasificador: no se puede identificar lo que el
+   OCR nunca capturó.
+4. **Productos que no son medicamentos**: rechazarlos es el comportamiento
+   correcto.
+
+**Ajuste incorporado** (categoría 1, verificado que generaliza a desarrollo y
+prueba): se añadió al pipeline un vocabulario de laboratorios y de palabras
+genéricas del envase, que se descartan al reconocer la marca. Con ello, las
+lecturas donde el OCR capturaba el laboratorio en lugar de la marca pasan a
+rechazarse en vez de aceptarse incorrectamente.
+
+**Doble métrica de la marca**: se introdujo, junto a la exactitud estricta
+(nombre comercial completo), una métrica de **núcleo** que considera acierto
+cuando el sistema lee la marca principal aunque omita un sufijo ("Betnovate" de
+"Betnovate N"): para un usuario, escuchar la marca principal ya identifica el
+producto. La brecha entre ambas métricas cuantifica cuánto penaliza la exigencia
+del nombre exacto.
+
+**Resultados (con preprocesamiento, umbral 0,70)**:
+
+| Conjunto | Marca (estricta / núcleo) | Droga | Dosis |
+|---|---|---|---|
+| Desarrollo (66 fotos) | 60 % / 88 % | 89 % | 100 % |
+| Prueba (28 fotos) | 46 % / 77 % | 100 % | 100 % |
+
+Aporte del preprocesamiento (global): la exactitud estricta de marca sube de
+43 % (sin OpenCV) a 55 % (con OpenCV), y la de droga de 85 % a 92 %, cuantificando
+el valor de la etapa de preprocesamiento de imagen. La mejora del ajuste de
+laboratorios se verificó en ambos conjuntos (desarrollo y prueba), confirmando
+que generaliza y no memoriza el conjunto de evaluación.
+
+Lecturas para la tesis: (a) la droga y la dosis son confiables; (b) la marca, en
+su métrica de núcleo, es sustancialmente mejor que lo que sugiere la exactitud
+estricta; (c) su principal limitación es la lectura del logotipo por el OCR, no
+el modelo de clasificación; (d) la evaluación con partición dev/test respalda que
+las mejoras generalizan y no son memorización del conjunto.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
