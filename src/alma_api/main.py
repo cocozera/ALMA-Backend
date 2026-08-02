@@ -31,7 +31,10 @@ from alma_api.routers import usuario as usuario_router
 from alma_db import models
 from alma_db.database import crear_tablas, get_db
 from alma_model.pipeline import Campo, Identificacion, UMBRAL_DEFAULT, _modelos
-from alma_ocr.ocr import identificar_desde_array
+# Motor OCR de producción: EasyOCR (deep learning), superior a Tesseract en la
+# lectura de logotipos de marca (ver notebook 07_comparacion_ocr). Rinde mejor
+# sin preprocesamiento (recibe la foto a color).
+from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_array
 
 
 @asynccontextmanager
@@ -121,7 +124,9 @@ async def identificar_endpoint(
         description="Umbral de confianza para aceptar cada campo (0-1).",
     ),
     preprocesar: bool = Query(
-        True, description="Aplicar preprocesamiento de imagen (OpenCV) antes del OCR.",
+        False,
+        description="Aplicar preprocesamiento de imagen (OpenCV) antes del OCR. "
+        "Por defecto desactivado: EasyOCR rinde mejor con la foto a color.",
     ),
     usuario: models.Usuario | None = Depends(usuario_opcional),
     db: Session = Depends(get_db),
