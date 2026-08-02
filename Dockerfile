@@ -1,29 +1,35 @@
-# Imagen del backend de ALMA: API FastAPI + OCR (Tesseract) + modelos entrenados.
+# Imagen del backend de ALMA: API FastAPI + OCR (EasyOCR) + modelos entrenados.
 #
 # Empaqueta todo lo necesario para servir la identificación de medicamentos, de
 # modo que el despliegue sea reproducible en cualquier servidor sin instalar
-# Tesseract ni las dependencias a mano.
+# dependencias a mano. El motor OCR es EasyOCR (deep learning), cuyo modelo se
+# descarga durante el build para que el contenedor no necesite internet en
+# tiempo de ejecución.
 
 FROM python:3.13-slim
 
-# Dependencias de sistema:
-# - tesseract-ocr + idioma español: el motor de OCR (no es un paquete de Python).
-# - libglib2.0-0: requerida por opencv-python-headless.
+# Dependencias de sistema para OpenCV (opencv-python-headless):
+# - libglib2.0-0 y libgl1: bibliotecas gráficas que OpenCV enlaza.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        tesseract-ocr \
-        tesseract-ocr-spa \
         libglib2.0-0 \
+        libgl1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# PyTorch en su rueda CPU-only: evita descargar las librerías de CUDA (~2 GB) que
-# no se usan al servir en un servidor sin GPU.
-RUN pip install --no-cache-dir torch==2.13.0 \
+# PyTorch y torchvision en sus ruedas CPU-only: evita descargar las librerías de
+# CUDA (~2 GB) que no se usan al servir en un servidor sin GPU. torchvision es
+# dependencia de EasyOCR.
+RUN pip install --no-cache-dir torch==2.13.0 torchvision==0.28.0 \
         --index-url https://download.pytorch.org/whl/cpu
 
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
+
+# Pre-descarga del modelo de EasyOCR en español durante el build: queda dentro
+# de la imagen, de modo que el primer request no dispare la descarga (~64 MB) ni
+# requiera acceso a internet en producción.
+RUN python -c "import easyocr; easyocr.Reader(['es'], gpu=False)"
 
 # Código fuente, modelos entrenados y los datos que el pipeline necesita en
 # ejecución: el dataset maestro (validación de dosis) y los gazetteers.

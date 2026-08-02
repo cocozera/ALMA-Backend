@@ -561,6 +561,44 @@ las mejoras generalizan y no son memorización del conjunto.
 
 ---
 
+## 14. Comparación de motores OCR y adopción de EasyOCR (jul–ago 2026)
+
+Para atacar el cuello de botella de la marca (logotipos estilizados que el OCR
+clásico no lee), se comparó **Tesseract** contra **EasyOCR** — un motor de OCR
+basado en redes neuronales, de ejecución local (no requiere servicios en la
+nube). Se descartó PaddleOCR por no tener distribución compatible con el entorno.
+La comparación se hizo sobre las mismas 94 fotos y el mismo pipeline de
+identificación, cambiando únicamente el motor de lectura, con la partición
+dev/test para verificar generalización.
+
+**Resultados (94 fotos):**
+
+| Métrica | Tesseract | EasyOCR |
+|---|---|---|
+| Marca — cobertura | 40 % | 59 % |
+| Marca — exactitud núcleo | 84 % | 89 % |
+| Droga — cobertura | 41 % | 58 % |
+| Dosis — cobertura | 26 % | 41 % |
+| Identificación completa | 8,6 % | 17 % |
+
+La mejora se concentra en la **cobertura**: EasyOCR lee marcas y textos que
+Tesseract no lograba capturar (en particular los logotipos), mientras mantiene
+la exactitud alta. La tasa de identificación completa se duplicó. La ventaja se
+verificó en desarrollo y en prueba, confirmando que no depende de la partición.
+Un hallazgo relevante: EasyOCR rinde mejor **sin** el preprocesamiento
+(recibiendo la foto a color), a diferencia de Tesseract; y la mejora se obtuvo
+ejecutando en CPU, sin GPU (la GPU solo afectaría la velocidad, no la calidad).
+
+Se adoptó **EasyOCR sin preprocesamiento** como motor de producción: la API pasó
+a usarlo y el contenedor Docker se actualizó para incluirlo (con el modelo en
+español pre-descargado durante el build, de modo que no requiere internet en
+ejecución). El clasificador de léxico se mantiene sin cambios: OCR y clasificador
+son complementarios (el primero lee, el segundo reconoce y corrige contra el
+vocabulario cerrado), y con una lectura más limpia el clasificador rinde mejor.
+Tesseract permanece en el código para reproducir la comparación (notebook 07).
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y

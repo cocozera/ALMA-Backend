@@ -12,7 +12,9 @@ autónoma de medicamentos a partir del texto OCR de sus envases.
    distingue `MARCA`, `DROGA` y `DOSIS` del ruido en el texto extraído por OCR,
    más un clasificador de léxico que corrige las palabras dañadas por el OCR y
    reglas de validación contra el registro.
-3. **OCR** (`src/alma_ocr/`): preprocesamiento con OpenCV + Tesseract (español).
+3. **OCR** (`src/alma_ocr/`): preprocesamiento con OpenCV + EasyOCR (español,
+   deep learning). Tesseract queda disponible en el módulo para la comparación
+   documentada en `notebooks/07_comparacion_ocr.ipynb`.
 4. **API** (`src/alma_api/`): FastAPI que recibe la foto, corre OCR + modelos y
    devuelve la identificación estructurada del medicamento.
 
@@ -44,8 +46,9 @@ curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"
 
 ### Despliegue con Docker
 
-El backend se empaqueta en un contenedor (incluye Tesseract y el idioma español),
-por lo que no hace falta instalar dependencias del sistema a mano:
+El backend se empaqueta en un contenedor (incluye EasyOCR con su modelo en
+español ya descargado durante el build), por lo que no hace falta instalar
+dependencias del sistema a mano ni acceso a internet en tiempo de ejecución:
 
 ```bash
 docker compose up --build

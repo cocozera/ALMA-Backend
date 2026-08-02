@@ -18,7 +18,7 @@ flowchart TB
         api["API FastAPI<br/>/identificar · /auth · /usuario"]
         subgraph Pipeline["Pipeline de identificación"]
             prep["Preprocesamiento<br/>OpenCV"]
-            ocr["OCR<br/>Tesseract (español)"]
+            ocr["OCR<br/>EasyOCR (español)"]
             crf["CRF<br/>etiqueta MARCA / DROGA / DOSIS / ruido"]
             clf["Clasificador de léxico<br/>corrige palabras dañadas"]
             val["Reglas de validación<br/>+ umbrales de confianza"]
@@ -50,7 +50,7 @@ incorrecto.
 ```mermaid
 flowchart TB
     foto["Foto del envase"] --> prep["Preprocesamiento OpenCV<br/>recorte de caja · grises · denoise · deskew"]
-    prep --> ocr["Tesseract → texto crudo<br/>+ confianza de lectura"]
+    prep --> ocr["EasyOCR → texto crudo<br/>+ confianza de lectura"]
     ocr --> crf["CRF: etiquetado BIO por token"]
     crf --> ent{"¿Entidad<br/>encontrada?"}
     ent -->|no| alerta["Alerta:<br/>'volvé a intentar'"]
@@ -139,7 +139,7 @@ iniciar el servicio.
 |---|---|
 | `src/alma_api/` | API HTTP (FastAPI): endpoints de identificación, autenticación y usuario. |
 | `src/alma_db/` | Base de datos de usuarios (SQLAlchemy): modelos, auth (JWT/bcrypt), esquemas. |
-| `src/alma_ocr/` | Preprocesamiento de imagen (OpenCV) y OCR (Tesseract). |
+| `src/alma_ocr/` | Preprocesamiento de imagen (OpenCV) y OCR (EasyOCR en producción; Tesseract disponible para comparación). |
 | `src/alma_model/pipeline.py` | Orquesta CRF + clasificador + validación + decisión. |
 | `src/alma_model/features.py` | Features del CRF (léxicas, de dominio, contexto). |
 | `src/alma_model/clasificador.py` | Clasificador de léxico (corrección post-OCR). |
