@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 import cv2
 import numpy as np
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,15 @@ app = FastAPI(
     ),
     version="1.1.0",
     lifespan=lifespan,
+)
+
+# CORS: la app Flutter en web (navegador) llama a la API desde otro origen. En
+# desarrollo se permite cualquier origen; en producción se restringe al de la app.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(auth_router.router)
