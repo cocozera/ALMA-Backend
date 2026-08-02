@@ -1,4 +1,4 @@
-"""Esquemas Pydantic de la API de usuarios (validación de entrada/salida)."""
+# Esquemas Pydantic de la API de usuarios (validación de entrada/salida).
 
 from __future__ import annotations
 

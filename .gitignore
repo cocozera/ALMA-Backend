@@ -6,5 +6,6 @@ __pycache__/
 # Bases de datos locales de desarrollo (la de producción es PostgreSQL)
 *.db
 
+NOTAS-MODULOS.md
 CONTEXTO.md
 .claude/

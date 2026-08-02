@@ -1,19 +1,4 @@
-"""API HTTP de ALMA (FastAPI).
-
-Expone el pipeline del backend para que la aplicación Android (Flutter) lo
-consuma: recibe la foto de una caja de medicamento y devuelve la identificación
-estructurada (marca, principio activo y dosis) con las confianzas y las alertas
-de relectura.
-
-Endpoints:
-    GET  /salud          estado del servicio y modelos cargados
-    POST /identificar    recibe una imagen (multipart) y devuelve la identificación
-
-Ejecución (desde la raíz del repo):
-    PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
-
-Documentación interactiva: http://localhost:8000/docs
-"""
+# API HTTP de ALMA (FastAPI).
 
 from __future__ import annotations
 
@@ -62,9 +47,7 @@ TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB
 
 
-# ---------------------------------------------------------------------------
 # Esquemas de respuesta
-# ---------------------------------------------------------------------------
 
 class CampoResp(BaseModel):
     valor: str | None  # texto a verbalizar; null si no fue confiable
@@ -101,13 +84,11 @@ class Respuesta(BaseModel):
         )
 
 
-# ---------------------------------------------------------------------------
 # Endpoints
-# ---------------------------------------------------------------------------
 
 @app.get("/salud", summary="Estado del servicio")
 def salud() -> dict:
-    """Verifica que los modelos estén cargados y el servicio operativo."""
+    # Verifica que los modelos estén cargados y el servicio operativo.
     m = _modelos()
     return {
         "estado": "ok",
@@ -131,16 +112,7 @@ async def identificar_endpoint(
     usuario: models.Usuario | None = Depends(usuario_opcional),
     db: Session = Depends(get_db),
 ) -> Respuesta:
-    """Recibe la foto de una caja y devuelve la identificación del medicamento.
-
-    Cada campo (marca, droga, dosis) se acepta solo si supera el umbral de
-    confianza; si no, se devuelve `valor: null` y una alerta pidiendo repetir la
-    captura. La dosis, además, se valida contra el registro oficial (ANMAT/PAMI).
-
-    Funciona con o sin sesión: si el request trae un token válido, la
-    identificación se guarda en el historial del usuario (solo el resultado
-    estructurado, nunca la imagen ni el texto OCR).
-    """
+    # Recibe la foto de una caja y devuelve la identificación del medicamento.
     if imagen.content_type not in TIPOS_IMAGEN:
         raise HTTPException(
             status_code=415,

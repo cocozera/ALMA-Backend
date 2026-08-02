@@ -1,13 +1,4 @@
-"""Extracción de texto con Tesseract y conexión con el pipeline de identificación.
-
-`extraer_texto` devuelve el texto plano y la confianza media que reporta el
-propio Tesseract (0-100) — una señal adicional de calidad de captura que la app
-puede usar para pedir otra foto antes siquiera de intentar identificar.
-
-`identificar_desde_imagen` es el pipeline end-to-end del backend:
-foto -> preprocesamiento (OpenCV) -> OCR (Tesseract) -> identificación
-(CRF + clasificador + reglas de dosis).
-"""
+# Extracción de texto con Tesseract y conexión con el pipeline de identificación.
 
 from __future__ import annotations
 
@@ -27,10 +18,7 @@ IDIOMA = "spa"
 
 
 def extraer_texto(imagen: np.ndarray) -> tuple[str, float]:
-    """Corre Tesseract sobre una imagen (idealmente ya preprocesada).
-
-    Devuelve (texto, confianza_media_tesseract) con la confianza en 0-100.
-    """
+    # Corre Tesseract sobre una imagen (idealmente ya preprocesada).
     datos = pytesseract.image_to_data(
         imagen, lang=IDIOMA, config=CONFIG_TESSERACT,
         output_type=pytesseract.Output.DICT,
@@ -51,11 +39,7 @@ def identificar_desde_imagen(
     umbral: float = UMBRAL_DEFAULT,
     con_preprocesamiento: bool = True,
 ) -> tuple[Identificacion, str, float]:
-    """Pipeline end-to-end: foto de la caja -> identificación del medicamento.
-
-    Devuelve (identificacion, texto_ocr, confianza_ocr). `con_preprocesamiento`
-    en False permite medir el aporte del preprocesamiento en la evaluación.
-    """
+    # Pipeline end-to-end: foto de la caja -> identificación del medicamento.
     return identificar_desde_array(cargar(path), umbral, con_preprocesamiento)
 
 
@@ -64,9 +48,7 @@ def identificar_desde_array(
     umbral: float = UMBRAL_DEFAULT,
     con_preprocesamiento: bool = True,
 ) -> tuple[Identificacion, str, float]:
-    """Igual que identificar_desde_imagen pero desde una imagen ya en memoria
-    (BGR de OpenCV). Lo usa la API, que recibe los bytes de la foto sin tocar
-    disco."""
+    # Igual que identificar_desde_imagen pero desde una imagen ya en memoria
     if con_preprocesamiento:
         imagen = preprocesar(imagen)
     texto, confianza_ocr = extraer_texto(imagen)

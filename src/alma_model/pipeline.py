@@ -1,32 +1,4 @@
-"""Pipeline de inferencia de ALMA: del texto OCR a la identificación del medicamento.
-
-Encadena todos los componentes entrenados:
-
-1. **CRF** (models/crf_medicamentos.joblib): etiqueta cada token del texto OCR como
-   MARCA, DROGA, DOSIS u O (ruido), con su probabilidad marginal como confianza.
-2. **Clasificador de léxico** (models/clasificador_lexico/): reconoce cada palabra
-   de marca/droga dañada por el OCR contra el vocabulario cerrado del maestro.
-3. **Reglas de dosis** (normalizar_dosis): la dosis nunca pasa por un modelo;
-   solo normalización determinística + validación de patrón.
-4. **Reglas de seguridad semántica** (agregadas tras detectar con una foto real
-   que un "3%" leído del diseño de la caja pasaba todas las defensas con
-   formato válido):
-   - Coherencia: la dosis solo se informa si la marca o la droga también fueron
-     aceptadas — una dosis huérfana es inútil y riesgosa.
-   - Validación cruzada contra el maestro: la dosis leída debe EXISTIR entre
-     las dosis registradas (ANMAT/PAMI) para la marca o droga identificada
-     (búsqueda exacta sí/no, sin similitud).
-5. **Decisión**: cada campo se acepta solo si su confianza supera el umbral
-   (default 0.70). Si un campo falla, se agrega una alerta para que la app pida
-   una nueva captura de ese dato.
-
-Uso programático:
-    from alma_model.pipeline import identificar
-    resultado = identificar("TAFIROL Paracetamol 500 mg Lote A1234 ...")
-
-Uso rápido por consola (desde la raíz del repo):
-    PYTHONPATH=src .venv/bin/python -m alma_model.pipeline "TAFIROL Paracetam0l 500 mg"
-"""
+# Pipeline de inferencia de ALMA: del texto OCR a la identificación del medicamento.
 
 from __future__ import annotations
 
@@ -68,13 +40,7 @@ DOSIS_COMPUESTA_RE = re.compile(r"^(\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)+)(mg|mcg|ug|
 
 
 def _variantes_dosis(dosis: str) -> set[str]:
-    """Formas equivalentes de una dosis del maestro para la validación cruzada.
-
-    Una dosis compuesta ("50/4 mg", medicamento con dos principios activos) se
-    imprime en la caja como dosis separadas ("Diclofenac 50 mg", "Pridinol
-    4 mg"): sus componentes también son dosis válidas del producto. Sigue siendo
-    membresía exacta, sobre el conjunto derivado del registro.
-    """
+    # Formas equivalentes de una dosis del maestro para la validación cruzada.
     normalizada = _norm_dosis(dosis)
     variantes = {normalizada}
     m = DOSIS_COMPUESTA_RE.match(normalizada)
@@ -85,7 +51,7 @@ def _variantes_dosis(dosis: str) -> set[str]:
 
 
 def _modelos():
-    """Carga perezosa de los modelos entrenados (una sola vez por proceso)."""
+    # Carga perezosa de los modelos entrenados (una sola vez por proceso).
     if not _cache:
         _cache["crf"] = joblib.load(MODELS / "crf_medicamentos.joblib")
         _cache["clf"], _cache["vocab"], _cache["clases"] = cargar_clf(
@@ -116,7 +82,7 @@ def _modelos():
 
 @dataclass
 class Campo:
-    """Un campo identificado (marca, droga o dosis) con su trazabilidad."""
+    # Un campo identificado (marca, droga o dosis) con su trazabilidad.
 
     valor: str | None  # el valor final a verbalizar (None si no es confiable)
     confianza: float
@@ -136,11 +102,7 @@ class Identificacion:
 
 
 def _extraer_entidades(tokens: list[str], etiquetas: list[str], marginales) -> dict:
-    """Agrupa tokens BIO contiguos en entidades con su confianza CRF.
-
-    La confianza de una entidad es el MÍNIMO de las marginales de sus tokens
-    (criterio conservador: la entidad vale lo que vale su token más dudoso).
-    """
+    # Agrupa tokens BIO contiguos en entidades con su confianza CRF.
     entidades: dict[str, list[tuple[list[str], float]]] = {
         "MARCA": [], "DROGA": [], "DOSIS": []
     }
@@ -213,22 +175,7 @@ def _reconocer_entidad(
     excluir: set[str] | None = None,
     device: str = "cpu",
 ) -> tuple[str | None, float]:
-    """Post-filtro + clasificador de léxico sobre las palabras de una entidad.
-
-    Filtro (falla real: "A 3" aceptada como marca con conf 0.96 porque los
-    tokens cortos y numéricos esquivaban al clasificador):
-    0. Se limpia la puntuación de los bordes de cada token: el OCR pega comillas,
-       símbolos ® y puntos al final ("ALERCAS\"", "Reliverán”", "Enantyum®"), lo
-       que hundía la confianza del clasificador sobre marcas legibles.
-    1. Se descartan tokens sin letras, de menos de 3 caracteres o numéricos
-       (basura de OCR: "/", "SS", "600" pegado a la marca).
-    2. Cada palabra restante se clasifica contra el léxico; las que no alcanzan
-       el umbral se descartan (ej. "sódico" en "Diclofenac sódico": la sal no
-       está en el léxico y hundía la entidad completa).
-    3. Si ninguna palabra sobrevive, la entidad NO valida contra el vademécum.
-
-    Devuelve (valor reconocido o None, confianza = mínimo de las conservadas).
-    """
+    # Post-filtro + clasificador de léxico sobre las palabras de una entidad.
     m = _modelos()
     limpias = (p.strip("\"'“”®™*.,;:/|()[]{}¡!¿?-_") for p in palabras)
     candidatas = [
@@ -252,7 +199,7 @@ def _reconocer_entidad(
 
 
 def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacion:
-    """Identifica marca, droga y dosis a partir del texto crudo del OCR."""
+    # Identifica marca, droga y dosis a partir del texto crudo del OCR.
     m = _modelos()
     tokens = texto_ocr.split()
     resultado = Identificacion()
@@ -313,14 +260,7 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
 
 
 def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[bool, str]:
-    """Reglas de seguridad semántica sobre una dosis bien formada.
-
-    1. Coherencia: sin marca ni droga aceptadas, la dosis no se informa.
-    2. Validación cruzada: la dosis debe existir en el maestro para la marca o
-       la droga identificada (membresía exacta, sin similitud). Si el maestro no
-       registra ninguna dosis para ese medicamento, se rechaza por prudencia:
-       no poder verificar equivale a no verificar.
-    """
+    # Reglas de seguridad semántica sobre una dosis bien formada.
     m = _modelos()
     marca_ok = resultado.marca is not None and resultado.marca.valor is not None
     droga_ok = resultado.droga is not None and resultado.droga.valor is not None

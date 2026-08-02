@@ -1,17 +1,4 @@
-"""Modelos ORM de la base de datos de usuarios.
-
-PRIVACIDAD (decisión de diseño): los datos de medicamentos de una persona son
-datos de salud, categoría "sensible" según la Ley 25.326 de Protección de Datos
-Personales (Argentina). Por eso:
-
-- NO se almacenan las imágenes de los envases capturados.
-- NO se almacena el texto crudo del OCR.
-- Solo se guarda el resultado estructurado y mínimo (marca, droga, dosis), que es
-  lo único necesario para las funciones de historial y medicamentos guardados.
-
-Esta minimización de datos está reflejada directamente en el esquema: no existe
-ninguna columna para imágenes ni para texto OCR.
-"""
+# Modelos ORM de la base de datos de usuarios.
 
 from __future__ import annotations
 
@@ -48,7 +35,7 @@ class Usuario(Base):
 
 
 class Preferencias(Base):
-    """Ajustes de accesibilidad del usuario (voz, texto)."""
+    # Ajustes de accesibilidad del usuario (voz, texto).
 
     __tablename__ = "preferencias"
 
@@ -62,7 +49,7 @@ class Preferencias(Base):
 
 
 class Historial(Base):
-    """Registro de un medicamento identificado. Sin imagen ni texto OCR."""
+    # Registro de un medicamento identificado. Sin imagen ni texto OCR.
 
     __tablename__ = "historial"
 
@@ -78,7 +65,7 @@ class Historial(Base):
 
 
 class Guardado(Base):
-    """Medicamento que el usuario guarda para acceso rápido ("mis medicamentos")."""
+    # Medicamento que el usuario guarda para acceso rápido ("mis medicamentos").
 
     __tablename__ = "guardados"
 

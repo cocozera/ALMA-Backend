@@ -1,4 +1,4 @@
-"""Endpoints del usuario autenticado: perfil, preferencias, historial y guardados."""
+# Endpoints del usuario autenticado: perfil, preferencias, historial y guardados.
 
 from __future__ import annotations
 

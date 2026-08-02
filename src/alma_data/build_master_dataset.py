@@ -1,15 +1,4 @@
-"""Construye el dataset maestro de medicamentos unificando las tres fuentes:
-
-1. Vademécum Nacional de Medicamentos (2018) - CSV, dosis en columna propia.
-2. PAMI - Listado de medicamentos para farmacias - CSV, dosis embebida en la presentación.
-3. PAMI - Listado de medicamentos para afiliados - XLSX, dosis embebida en la presentación.
-
-Salida: data/processed/medicamentos_master.csv con esquema
-    nombre_comercial, principio_activo, dosis, forma, presentacion, laboratorio, fuentes
-
-Uso:
-    python src/alma_data/build_master_dataset.py
-"""
+# Construye el dataset maestro de medicamentos unificando las tres fuentes:
 
 from __future__ import annotations
 
@@ -44,7 +33,7 @@ def strip_accents(text: str) -> str:
 
 
 def norm_key(text: str) -> str:
-    """Clave de normalización para deduplicar entre fuentes."""
+    # Clave de normalización para deduplicar entre fuentes.
     text = strip_accents(text.lower().strip())
     text = text.replace(",", ".")
     return re.sub(r"\s+", " ", text)
@@ -57,11 +46,7 @@ def clean(text: str | None) -> str:
 
 
 def parse_presentacion(presentacion: str) -> tuple[str, str]:
-    """Extrae (dosis, forma) de una presentación PAMI.
-
-    "16 mg comp.x 30"  -> ("16 mg", "comp.")
-    "caps.blandas x 28" -> ("", "caps.blandas")
-    """
+    # Extrae (dosis, forma) de una presentación PAMI.
     resto = presentacion
     dosis = ""
     m = DOSIS_RE.search(resto)
@@ -138,10 +123,7 @@ def read_pami_afiliados() -> list[dict]:
 
 
 def merge(all_rows: list[dict]) -> list[dict]:
-    """Deduplica por (marca, principio activo, dosis) normalizados.
-
-    Ante duplicados conserva la fila más completa y acumula las fuentes.
-    """
+    # Deduplica por (marca, principio activo, dosis) normalizados.
     merged: dict[tuple, dict] = {}
     for row in all_rows:
         # Filas corruptas en los archivos fuente (ej. línea partida en el CSV del VNM).

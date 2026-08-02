@@ -1,21 +1,4 @@
-"""Corrector post-OCR aprendido: seq2seq a nivel de caracteres.
-
-El OCR devuelve palabras dañadas ("T4FIR0L", "Paracetam0l"). Este módulo define
-un modelo encoder-decoder con atención que APRENDE los patrones de error del OCR
-y reconstruye la forma limpia de la palabra, sin reglas de comparación manuales.
-
-Se entrena con pares (palabra corrompida -> palabra limpia) generados a partir
-del vocabulario de marcas y principios activos del dataset maestro, usando el
-mismo simulador de errores de OCR que el resto del proyecto.
-
-Seguridad: el decoder devuelve una CONFIANZA (media geométrica de las
-probabilidades de cada carácter emitido). El pipeline usa esa confianza para
-decidir si acepta la corrección o dispara la alerta de relectura.
-
-IMPORTANTE: este corrector se aplica únicamente a MARCA y DROGA. La DOSIS nunca
-se corrige con un modelo generativo (riesgo de alucinar un número): ver
-normalizar_dosis(), que solo aplica sustituciones determinísticas seguras.
-"""
+# Corrector post-OCR aprendido: seq2seq a nivel de caracteres.
 
 from __future__ import annotations
 
@@ -38,9 +21,7 @@ MAX_LEN = 24  # caracteres por palabra (entrada y salida)
 from alma_model.generate_training_data import OCR_CONFUSIONS, corrupt_token  # noqa: E402
 
 
-# ---------------------------------------------------------------------------
 # Vocabulario de caracteres
-# ---------------------------------------------------------------------------
 
 class CharVocab:
     PAD, SOS, EOS, UNK = 0, 1, 2, 3
@@ -69,9 +50,7 @@ class CharVocab:
         return vocab
 
 
-# ---------------------------------------------------------------------------
 # Datos de entrenamiento: pares (corrupta, limpia)
-# ---------------------------------------------------------------------------
 
 def strip_accents(text: str) -> str:
     return "".join(
@@ -80,7 +59,7 @@ def strip_accents(text: str) -> str:
 
 
 def cargar_vocabulario_palabras() -> list[str]:
-    """Todas las palabras de marcas y principios activos del dataset maestro."""
+    # Todas las palabras de marcas y principios activos del dataset maestro.
     palabras = set()
     with open(MASTER, encoding="utf-8") as f:
         for row in csv.DictReader(f):
@@ -99,7 +78,7 @@ def cargar_vocabulario_palabras() -> list[str]:
 
 
 def corrupt_word(word: str, rng: random.Random, k: int) -> str:
-    """Aplica k corrupciones de OCR sucesivas a una palabra."""
+    # Aplica k corrupciones de OCR sucesivas a una palabra.
     for _ in range(k):
         word = corrupt_token(word, rng)
     return word
@@ -108,13 +87,7 @@ def corrupt_word(word: str, rng: random.Random, k: int) -> str:
 def generar_pares(
     palabras: list[str], rng: random.Random, variantes: int = 25
 ) -> list[tuple[str, str]]:
-    """Pares (corrupta, limpia). ~35-40% resultan pares identidad: el modelo debe
-    aprender a NO tocar las palabras que llegan sanas (la v1, con ~20%, rompía el
-    12% de las palabras que llegaban intactas por sobre-corrección).
-
-    El peso de k=0 es 25 porque algunas corrupciones no alteran la palabra
-    (quitar tildes donde no hay, minúscula sobre minúscula), lo que suma ~13%
-    de identidad adicional."""
+    # Pares (corrupta, limpia). ~35-40% resultan pares identidad: el modelo debe
     pares = []
     for palabra in palabras:
         for _ in range(variantes):
@@ -142,7 +115,7 @@ class ParesDataset(torch.utils.data.Dataset):
 
 
 def collate(batch):
-    """Padding dinámico por batch."""
+    # Padding dinámico por batch.
     def pad(seqs):
         n = max(len(s) for s in seqs)
         return torch.tensor([s + [CharVocab.PAD] * (n - len(s)) for s in seqs])
@@ -151,9 +124,7 @@ def collate(batch):
     return pad(src), pad(tgt_in), pad(tgt_out)
 
 
-# ---------------------------------------------------------------------------
 # Modelo: encoder-decoder GRU con atención
-# ---------------------------------------------------------------------------
 
 class CorrectorSeq2Seq(nn.Module):
     def __init__(self, n_chars: int, emb: int = 64, hidden: int = 256):
@@ -172,7 +143,7 @@ class CorrectorSeq2Seq(nn.Module):
         return enc_out, h0, mask
 
     def decode_step(self, char_ids, hidden, enc_out, mask):
-        """Un paso de decodificación con atención (dot-product)."""
+        # Un paso de decodificación con atención (dot-product).
         q = self.attn_query(hidden[-1]).unsqueeze(2)       # B×2H×1
         scores = torch.bmm(enc_out, q).squeeze(-1)         # B×S
         scores = scores.masked_fill(mask, -1e9)
@@ -184,7 +155,7 @@ class CorrectorSeq2Seq(nn.Module):
         return logits, hidden
 
     def forward(self, src, tgt_in):
-        """Entrenamiento con teacher forcing."""
+        # Entrenamiento con teacher forcing.
         enc_out, hidden, mask = self.encode(src)
         logits = []
         for t in range(tgt_in.size(1)):
@@ -201,11 +172,7 @@ def corregir_batch(
     device: str = "cpu",
     max_len: int = MAX_LEN,
 ) -> list[tuple[str, float]]:
-    """Corrige un lote de palabras. Devuelve (palabra_corregida, confianza).
-
-    La confianza es la media geométrica de las probabilidades de cada carácter
-    emitido: 1.0 = el modelo está seguro de cada letra que escribió.
-    """
+    # Corrige un lote de palabras. Devuelve (palabra_corregida, confianza).
     model.eval()
     src = torch.tensor(
         [vocab.encode(p) + [CharVocab.PAD] * (max_len - len(vocab.encode(p))) for p in palabras],
@@ -238,18 +205,10 @@ def corregir_batch(
     return [(vocab.decode(ids), conf) for ids, conf in zip(salidas, confianzas)]
 
 
-# ---------------------------------------------------------------------------
 # Seguridad: verificación contra el léxico (búsqueda exacta, sí/no)
-# ---------------------------------------------------------------------------
 
 def cargar_lexico() -> set[str]:
-    """Léxico de palabras válidas: todas las palabras de marcas y principios
-    activos del dataset maestro, normalizadas (mayúsculas, sin acentos).
-
-    NO es fuzzy matching: es una verificación binaria. Si la palabra que emitió
-    el corrector no existe en el léxico, el corrector inventó algo -> se descarta
-    la lectura y la app pide una nueva captura.
-    """
+    # Léxico de palabras válidas: todas las palabras de marcas y principios
     return {strip_accents(p).upper() for p in cargar_vocabulario_palabras()}
 
 
@@ -257,9 +216,7 @@ def en_lexico(palabra: str, lexico: set[str]) -> bool:
     return strip_accents(palabra).upper() in lexico
 
 
-# ---------------------------------------------------------------------------
 # Seguridad: la dosis NUNCA pasa por el modelo generativo
-# ---------------------------------------------------------------------------
 
 # Sustituciones seguras solo en contexto numérico (un modelo que "adivina" una
 # dosis es un riesgo sanitario; una regla determinística no puede alucinar).
@@ -271,12 +228,7 @@ DOSIS_VALIDA = re.compile(
 
 
 def normalizar_dosis(texto: str) -> tuple[str | None, bool]:
-    """Normaliza una dosis con reglas determinísticas y la valida.
-
-    Devuelve (dosis_normalizada, es_confiable). Si la dosis no valida contra el
-    patrón, devuelve (None, False): el pipeline debe pedir una nueva captura en
-    lugar de arriesgar un número incorrecto.
-    """
+    # Normaliza una dosis con reglas determinísticas y la valida.
     tokens = []
     for token in texto.split():
         if any(c.isdigit() for c in token):
@@ -288,9 +240,7 @@ def normalizar_dosis(texto: str) -> tuple[str | None, bool]:
     return None, False
 
 
-# ---------------------------------------------------------------------------
 # Persistencia
-# ---------------------------------------------------------------------------
 
 def guardar(model: CorrectorSeq2Seq, vocab: CharVocab, dir_path: Path) -> None:
     dir_path.mkdir(parents=True, exist_ok=True)

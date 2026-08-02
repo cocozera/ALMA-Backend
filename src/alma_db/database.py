@@ -1,13 +1,4 @@
-"""Conexión a la base de datos de usuarios (SQLAlchemy).
-
-La base de datos de usuarios es un almacén relacional read-write, distinto del
-catálogo de medicamentos (dataset maestro), que es read-only y se carga en
-memoria. Motor de producción: PostgreSQL.
-
-La URL se toma de la variable de entorno DATABASE_URL. Si no está definida, se
-usa un archivo SQLite local para desarrollo sin infraestructura; en producción
-(docker-compose) se apunta a PostgreSQL.
-"""
+# Conexión a la base de datos de usuarios (SQLAlchemy).
 
 from __future__ import annotations
 
@@ -30,7 +21,7 @@ class Base(DeclarativeBase):
 
 
 def get_db():
-    """Dependencia de FastAPI: entrega una sesión y la cierra al terminar."""
+    # Dependencia de FastAPI: entrega una sesión y la cierra al terminar.
     db = SessionLocal()
     try:
         yield db
@@ -39,7 +30,7 @@ def get_db():
 
 
 def crear_tablas() -> None:
-    """Crea las tablas si no existen. Importa los modelos para registrarlos."""
+    # Crea las tablas si no existen. Importa los modelos para registrarlos.
     from alma_db import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)

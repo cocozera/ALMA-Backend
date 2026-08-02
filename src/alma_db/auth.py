@@ -1,8 +1,4 @@
-"""Autenticación: hash de contraseñas (bcrypt) y tokens de sesión (JWT).
-
-Las contraseñas nunca se guardan en texto plano: se almacena solo su hash bcrypt.
-El token JWT identifica al usuario en cada request sin volver a pedir contraseña.
-"""
+# Autenticación: hash de contraseñas (bcrypt) y tokens de sesión (JWT).
 
 from __future__ import annotations
 
@@ -38,7 +34,7 @@ def crear_token(usuario_id: int) -> str:
 
 
 def leer_token(token: str) -> int | None:
-    """Devuelve el id de usuario del token, o None si es inválido/expirado."""
+    # Devuelve el id de usuario del token, o None si es inválido/expirado.
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         return int(payload["sub"])

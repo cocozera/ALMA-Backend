@@ -1,10 +1,4 @@
-"""Extracción de features para el CRF.
-
-Cada token se representa con features léxicas (forma, prefijos/sufijos,
-patrones numéricos) y de conocimiento de dominio (gazetteers de marcas y
-drogas construidos desde el dataset maestro, unidades de dosis), más el
-contexto de los tokens vecinos.
-"""
+# Extracción de features para el CRF.
 
 from __future__ import annotations
 
@@ -38,7 +32,7 @@ def load_gazetteers() -> tuple[set[str], set[str]]:
 
 
 def shape(token: str) -> str:
-    """Forma del token: "Tafirol" -> "Xxx", "500" -> "d", "A-12" -> "X-d"."""
+    # Forma del token: "Tafirol" -> "Xxx", "500" -> "d", "A-12" -> "X-d".
     out = []
     for c in token:
         if c.isupper():
@@ -103,11 +97,7 @@ def sequence_features(tokens: list[str], marcas: set[str], drogas: set[str]) -> 
 
 
 def filter_features(X: list[list[dict]], exclude_substrings: list[str]) -> list[list[dict]]:
-    """Quita las features cuyo nombre contenga alguno de los substrings dados.
-
-    Usado por el estudio de ablación: permite re-entrenar el modelo sin un grupo
-    de features (ej. sin gazetteers) y medir cuánto aporta ese grupo.
-    """
+    # Quita las features cuyo nombre contenga alguno de los substrings dados.
     return [
         [
             {k: v for k, v in feats.items() if not any(s in k for s in exclude_substrings)}

@@ -1,4 +1,4 @@
-"""Endpoints de registro e inicio de sesión."""
+# Endpoints de registro e inicio de sesión.
 
 from __future__ import annotations
 

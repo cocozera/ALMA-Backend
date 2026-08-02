@@ -1,40 +1,4 @@
-"""Genera datos de entrenamiento para el modelo CRF a partir del dataset maestro.
-
-Cada registro del maestro se convierte en secuencias sintéticas de tokens que
-simulan el texto que un OCR extrae de una caja de medicamento real comercializada
-en Argentina: marca, principio activo y dosis mezclados con ruido realista y
-errores típicos de OCR.
-
-Elementos de realismo simulados:
-- Lote, vencimiento, certificado, código de barras, precio (PVP), teléfono 0800,
-  sitio web del laboratorio, leyendas legales y de conservación.
-- Fórmula cualicuantitativa ("Cada comprimido contiene: paracetamol 500 mg"):
-  la droga y la dosis aparecen embebidas dentro de una oración de ruido.
-- Clases terapéuticas ("Analgésico", "Antibiótico"): negativos difíciles que se
-  parecen a un principio activo pero son ruido.
-- La marca puede aparecer repetida (frente, lateral y techo de la caja).
-- Lecturas parciales: a veces el OCR no captura el principio activo.
-- Basura de OCR: símbolos sueltos que dejan logos y gráficos.
-- Errores de caracteres: confusiones O/0, l/1, S/5, tildes perdidas, caracteres
-  caídos o duplicados, tokens partidos ("Parace tamol") y fusionados ("500mg").
-
-Etiquetado BIO con 4 clases: MARCA, DROGA, DOSIS y O (ruido).
-
-La partición train/test se hace POR MEDICAMENTO (no por secuencia): el test
-contiene únicamente medicamentos nunca vistos en el entrenamiento. Los gazetteers
-se construyen solo con el split de train.
-
-Salidas en data/processed/:
-    train.conll, test.conll        (token \t etiqueta, secuencias separadas por línea en blanco)
-    train_groups.txt               (índice de medicamento de cada secuencia de train,
-                                    para validación cruzada agrupada)
-    test_ruido_XX.conll            (el mismo test regenerado con XX% de corrupción OCR,
-                                    para la curva de robustez)
-    gazetteer_marcas.txt, gazetteer_drogas.txt
-
-Uso:
-    python src/alma_model/generate_training_data.py
-"""
+# Genera datos de entrenamiento para el modelo CRF a partir del dataset maestro.
 
 from __future__ import annotations
 
@@ -89,12 +53,10 @@ def tokenize(text: str) -> list[str]:
     return text.split()
 
 
-# ---------------------------------------------------------------------------
 # Corrupción tipo OCR
-# ---------------------------------------------------------------------------
 
 def corrupt_token(token: str, rng: random.Random) -> str:
-    """Aplica una corrupción típica de OCR a un token."""
+    # Aplica una corrupción típica de OCR a un token.
     mode = rng.random()
     chars = list(token)
     if mode < 0.45:  # confusión de caracteres (O->0, l->1, ...)
@@ -123,7 +85,7 @@ def corrupt_sequence(
     p_split: float = P_SPLIT,
     p_merge: float = P_MERGE,
 ) -> list[tuple[str, str]]:
-    """Aplica corrupciones de OCR sobre la secuencia etiquetada completa."""
+    # Aplica corrupciones de OCR sobre la secuencia etiquetada completa.
     # 1) Corrupción a nivel carácter
     out = [
         (corrupt_token(t, rng) if rng.random() < p_corrupt else t, lab)
@@ -155,9 +117,7 @@ def corrupt_sequence(
     return merged
 
 
-# ---------------------------------------------------------------------------
 # Segmentos de entidades
-# ---------------------------------------------------------------------------
 
 def bio(tokens: list[str], entity: str) -> list[tuple[str, str]]:
     return [
@@ -185,7 +145,7 @@ def marca_segment(row: dict, rng: random.Random) -> list[tuple[str, str]]:
 
 
 def droga_mentions(row: dict) -> list[str]:
-    """El principio activo puede ser compuesto ("ibuprofeno+clorzoxazona")."""
+    # El principio activo puede ser compuesto ("ibuprofeno+clorzoxazona").
     return [
         m.strip()
         for m in re.split(r"\s*\+\s*", row["principio_activo"])
@@ -218,11 +178,7 @@ def dosis_segment(row: dict, rng: random.Random) -> list[tuple[str, str]] | None
 
 
 def formula_segment(row: dict, rng: random.Random) -> list[tuple[str, str]] | None:
-    """Fórmula cualicuantitativa: entidades embebidas dentro de una oración de ruido.
-
-    "Cada comprimido recubierto contiene: paracetamol 500 mg excipientes c.s."
-    Es el caso difícil real: el contexto inmediato de la droga es texto legal.
-    """
+    # Fórmula cualicuantitativa: entidades embebidas dentro de una oración de ruido.
     mentions = droga_mentions(row)
     if not mentions:
         return None
@@ -245,9 +201,7 @@ def formula_segment(row: dict, rng: random.Random) -> list[tuple[str, str]] | No
     return seg
 
 
-# ---------------------------------------------------------------------------
 # Segmentos de ruido
-# ---------------------------------------------------------------------------
 
 MESES = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
@@ -292,7 +246,7 @@ CLASES_TERAPEUTICAS = [
 
 
 def noise_segments(row: dict, rng: random.Random) -> list[list[tuple[str, str]]]:
-    """Genera segmentos de ruido realista para una caja."""
+    # Genera segmentos de ruido realista para una caja.
     pool: list[list[str]] = []
 
     # Lote y vencimiento
@@ -346,9 +300,7 @@ def noise_segments(row: dict, rng: random.Random) -> list[list[tuple[str, str]]]
     return [o_seg(tokens) for tokens in rng.sample(pool, k)]
 
 
-# ---------------------------------------------------------------------------
 # Armado de secuencias
-# ---------------------------------------------------------------------------
 
 def build_sequence(
     row: dict,
@@ -357,7 +309,7 @@ def build_sequence(
     p_split: float = P_SPLIT,
     p_merge: float = P_MERGE,
 ) -> list[tuple[str, str]]:
-    """Arma una secuencia tipo-caja: entidades + ruido en orden semi-realista."""
+    # Arma una secuencia tipo-caja: entidades + ruido en orden semi-realista.
     segments: list[tuple[float, list[tuple[str, str]]]] = []
 
     # Orden canónico de una caja: marca arriba, dosis pegada, droga debajo.
@@ -401,7 +353,7 @@ def write_conll(path: Path, sequences: list[list[tuple[str, str]]]) -> None:
 
 
 def load_split() -> tuple[list[dict], list[dict]]:
-    """Partición determinística train/test por medicamento (siempre la misma)."""
+    # Partición determinística train/test por medicamento (siempre la misma).
     with open(MASTER, encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if norm(r["principio_activo"]) != "accesorio"]
     rng = random.Random(SEED)

@@ -1,26 +1,4 @@
-"""Preprocesamiento de imágenes para OCR (sección 2.1.9 de la tesis).
-
-Las fotos de cajas sacadas por los usuarios de ALMA llegan con problemas típicos:
-baja resolución, ruido del sensor, iluminación despareja e inclinación. Cada paso
-de esta etapa ataca uno de esos problemas para maximizar la calidad de lectura
-del OCR:
-
-1. Recorte de la caja: se detecta el contorno más grande de la escena y se
-   descarta el fondo (mesas, manos, objetos), que es puro ruido para el OCR.
-2. Escala de grises: el color no aporta al reconocimiento de texto.
-3. Redimensionado: Tesseract rinde mejor con texto de altura ~30 px; se escala la
-   imagen a un ancho de trabajo estándar.
-4. Reducción de ruido (fastNlMeansDenoising): suaviza el ruido del sensor sin
-   perder bordes de letras.
-5. Corrección de inclinación (deskew): endereza la imagen estimando el ángulo del
-   texto.
-
-Nota empírica (foto real de IBUPIRAC 600, jul 2026): la binarización adaptativa
-DAÑA la lectura en cajas reales — los envases usan texto claro sobre fondos de
-color y patrones decorativos que la binarización convierte en basura. Tesseract
-rinde mejor recibiendo la imagen en escala de grises. `binarizar` queda
-disponible para experimentación pero fuera del pipeline por defecto.
-"""
+# Preprocesamiento de imágenes para OCR (sección 2.1.9 de la tesis).
 
 from __future__ import annotations
 
@@ -40,11 +18,7 @@ def cargar(path: str | Path) -> np.ndarray:
 
 
 def recortar_caja(imagen: np.ndarray) -> np.ndarray:
-    """Recorta la región de la caja: el contorno más grande de la escena.
-
-    Si la detección no es confiable (contorno menor al 25% de la imagen), se
-    devuelve la imagen completa: mejor OCR con ruido que perder la caja.
-    """
+    # Recorta la región de la caja: el contorno más grande de la escena.
     gris = a_grises(imagen)
     bordes = cv2.Canny(cv2.GaussianBlur(gris, (5, 5), 0), 50, 150)
     bordes = cv2.dilate(bordes, np.ones((9, 9), np.uint8))
@@ -78,20 +52,14 @@ def reducir_ruido(imagen: np.ndarray) -> np.ndarray:
 
 
 def binarizar(imagen: np.ndarray) -> np.ndarray:
-    """Binarización adaptativa: umbral local, robusta a iluminación despareja."""
+    # Binarización adaptativa: umbral local, robusta a iluminación despareja.
     return cv2.adaptiveThreshold(
         imagen, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 15
     )
 
 
 def enderezar(imagen_gris: np.ndarray) -> np.ndarray:
-    """Corrige la inclinación estimando el ángulo del bloque de texto.
-
-    El ángulo se estima sobre una binarización Otsu interna (solo para medir);
-    la rotación se aplica sobre la imagen en grises. Solo corrige ángulos chicos
-    (±15°): más allá de eso el problema es el encuadre, y la app debe pedir una
-    nueva captura.
-    """
+    # Corrige la inclinación estimando el ángulo del bloque de texto.
     _, binaria = cv2.threshold(imagen_gris, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     invertida = cv2.bitwise_not(binaria)
     coords = cv2.findNonZero(invertida)
@@ -111,7 +79,7 @@ def enderezar(imagen_gris: np.ndarray) -> np.ndarray:
 
 
 def preprocesar(imagen: np.ndarray) -> np.ndarray:
-    """Pipeline completo de preprocesamiento: BGR -> grises recortada y enderezada."""
+    # Pipeline completo de preprocesamiento: BGR -> grises recortada y enderezada.
     imagen = recortar_caja(imagen)
     imagen = a_grises(imagen)
     imagen = redimensionar(imagen)

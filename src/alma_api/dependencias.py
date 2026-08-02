@@ -1,4 +1,4 @@
-"""Dependencias de FastAPI para autenticación por token JWT."""
+# Dependencias de FastAPI para autenticación por token JWT.
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def usuario_actual(
     cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> models.Usuario:
-    """Exige un token válido. Usar en endpoints que requieren sesión."""
+    # Exige un token válido. Usar en endpoints que requieren sesión.
     if cred is None:
         raise HTTPException(status_code=401, detail="Se requiere autenticación")
     usuario_id = leer_token(cred.credentials)
@@ -33,9 +33,7 @@ def usuario_opcional(
     cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> models.Usuario | None:
-    """Devuelve el usuario si hay token válido, o None. Para endpoints que
-    funcionan con o sin sesión (ej. /identificar: guarda historial si hay
-    usuario, si no funciona igual de forma anónima)."""
+    # Devuelve el usuario si hay token válido, o None. Para endpoints que
     if cred is None:
         return None
     usuario_id = leer_token(cred.credentials)

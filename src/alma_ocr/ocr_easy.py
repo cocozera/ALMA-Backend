@@ -1,16 +1,4 @@
-"""Motor OCR alternativo basado en EasyOCR (deep learning, 100% local).
-
-Experimento de la rama test-OCR: comparar la lectura de EasyOCR contra Tesseract
-(alma_ocr/ocr.py) sobre el mismo conjunto de fotos y el mismo pipeline de
-identificación, para ver si mejora la lectura de las marcas impresas como
-logotipo estilizado (el cuello de botella actual).
-
-A diferencia de Tesseract, EasyOCR usa redes neuronales (corre sobre el mismo
-PyTorch del resto del proyecto) y no requиere servicios en la nube.
-
-El lector se crea una sola vez (carga el modelo, ~64 MB la primera vez) y se
-cachea a nivel de módulo.
-"""
+# Motor OCR alternativo basado en EasyOCR (deep learning, 100% local).
 
 from __future__ import annotations
 
@@ -23,7 +11,7 @@ _reader = None
 
 
 def _lector():
-    """Carga perezosa del lector EasyOCR en español (una sola vez por proceso)."""
+    # Carga perezosa del lector EasyOCR en español (una sola vez por proceso).
     global _reader
     if _reader is None:
         import easyocr
@@ -33,11 +21,7 @@ def _lector():
 
 
 def extraer_texto_easy(imagen: np.ndarray) -> tuple[str, float]:
-    """Corre EasyOCR sobre una imagen. Devuelve (texto, confianza_media 0-100).
-
-    Firma idéntica a alma_ocr.ocr.extraer_texto para que el pipeline y la
-    evaluación sean intercambiables entre motores.
-    """
+    # Corre EasyOCR sobre una imagen. Devuelve (texto, confianza_media 0-100).
     resultados = _lector().readtext(imagen, detail=1, paragraph=False)
     palabras, confianzas = [], []
     for _, texto, conf in resultados:
@@ -56,7 +40,7 @@ def identificar_desde_array_easy(
     umbral: float = UMBRAL_DEFAULT,
     con_preprocesamiento: bool = True,
 ) -> tuple[Identificacion, str, float]:
-    """Pipeline end-to-end usando EasyOCR como motor de lectura."""
+    # Pipeline end-to-end usando EasyOCR como motor de lectura.
     if con_preprocesamiento:
         imagen = preprocesar(imagen)
     texto, confianza_ocr = extraer_texto_easy(imagen)

@@ -1,20 +1,4 @@
-"""Corrector post-OCR v3: clasificador aprendido sobre vocabulario cerrado.
-
-Reemplaza al enfoque generativo (seq2seq, ver corrector.py): en lugar de ESCRIBIR
-la palabra corregida letra por letra (donde puede inventar), el modelo RECONOCE
-cuál de las palabras válidas del dataset maestro es la que llegó dañada del OCR.
-
-- Entrada: la palabra tal como la leyó el OCR ("T4FIR0L").
-- Salida: una de las ~4.000 palabras válidas (marcas y principios activos) con su
-  probabilidad softmax como confianza.
-- Por construcción NO puede alucinar: solo emite palabras que existen.
-
-Sigue siendo 100% aprendizaje: el encoder de caracteres aprende los patrones de
-error del OCR con los mismos pares corrompidos del enfoque anterior.
-
-Trade-off aceptado: un medicamento nuevo requiere re-entrenar (el alcance de la
-tesis excluye medicamentos comercializados después del inicio del proyecto).
-"""
+# Corrector post-OCR v3: clasificador aprendido sobre vocabulario cerrado.
 
 from __future__ import annotations
 
@@ -29,9 +13,7 @@ from alma_model.corrector import CharVocab, MAX_LEN
 ROOT = Path(__file__).resolve().parents[2]
 
 
-# ---------------------------------------------------------------------------
 # Datos: muestras (palabra corrompida, índice de clase)
-# ---------------------------------------------------------------------------
 
 class MuestrasDataset(torch.utils.data.Dataset):
     def __init__(self, muestras: list[tuple[str, int]], vocab: CharVocab):
@@ -53,9 +35,7 @@ def collate_clf(batch):
     return src, torch.tensor(clases)
 
 
-# ---------------------------------------------------------------------------
 # Modelo: encoder BiGRU de caracteres + softmax sobre el vocabulario
-# ---------------------------------------------------------------------------
 
 class ClasificadorLexico(nn.Module):
     def __init__(self, n_chars: int, n_clases: int, emb: int = 64, hidden: int = 256):
@@ -93,15 +73,7 @@ def clasificar_batch(
     batch_size: int = 512,
     agrupar_equivalentes: bool = False,
 ) -> list[tuple[str, float]]:
-    """Clasifica un lote de palabras dañadas. Devuelve (palabra_reconocida, confianza).
-
-    La confianza es la probabilidad softmax de la clase elegida.
-
-    Con `agrupar_equivalentes`, las clases que son la misma palabra en distinta
-    capitalización o acentuación ("diclofenac" droga / "DICLOFENAC" palabra de
-    marca) suman sus probabilidades: una entrada como "Diclofenac" repartía la
-    masa entre ambas y ninguna llegaba al umbral, aunque la palabra es una sola.
-    """
+    # Clasifica un lote de palabras dañadas. Devuelve (palabra_reconocida, confianza).
     model.eval()
 
     grupo_de = None
@@ -137,9 +109,7 @@ def clasificar_batch(
     return resultados
 
 
-# ---------------------------------------------------------------------------
 # Persistencia
-# ---------------------------------------------------------------------------
 
 def guardar_clf(
     model: ClasificadorLexico, vocab: CharVocab, clases: list[str], dir_path: Path
