@@ -9,3 +9,6 @@ __pycache__/
 NOTAS-MODULOS.md
 CONTEXTO.md
 .claude/
+
+# Registro de escaneos de prueba (datos sensibles, no versionar)
+data/debug/

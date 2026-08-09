@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from alma_api import debug_log
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import usuario as usuario_router
@@ -140,6 +141,10 @@ async def identificar_endpoint(
 
     ident, texto, conf_ocr = identificar_desde_array(arr, umbral, preprocesar)
 
+    # Registro de diagnóstico SOLO PARA PRUEBAS (texto OCR crudo + resultado).
+    # Desactivado salvo que ALMA_DEBUG_LOG=1. Ver alma_api/debug_log.py.
+    debug_log.registrar(texto, conf_ocr, ident)
+
     # Si hay usuario autenticado, se guarda solo el resultado estructurado.
     # La imagen y el texto OCR crudo NO se persisten (dato de salud sensible).
     if usuario is not None:
@@ -153,3 +158,16 @@ async def identificar_endpoint(
         db.commit()
 
     return Respuesta.desde(ident, texto, conf_ocr)
+
+
+@app.get("/debug/escaneos", summary="[PRUEBAS] Últimos escaneos guardados")
+def debug_escaneos(n: int = Query(50, ge=1, le=500)) -> dict:
+    # Herramienta temporal de diagnóstico: devuelve los últimos escaneos
+    # (texto OCR crudo + resultado). Solo funciona con ALMA_DEBUG_LOG=1.
+    if not debug_log.ACTIVO:
+        raise HTTPException(
+            status_code=404,
+            detail="Registro de escaneos desactivado (definir ALMA_DEBUG_LOG=1).",
+        )
+    escaneos = debug_log.leer_ultimos(n)
+    return {"cantidad": len(escaneos), "escaneos": escaneos}
