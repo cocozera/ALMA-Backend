@@ -1,0 +1,750 @@
+{
+  "n_fotos": 94,
+  "umbral_actual": 0.7,
+  "diagnostico_por_etapa": {
+    "marca": {
+      "ok": 51,
+      "incorrecto": 9,
+      "1_ocr": 11,
+      "2_crf": 10,
+      "3_lexico": 7,
+      "4_umbral": 6,
+      "5_validacion": 0
+    },
+    "droga": {
+      "ok": 55,
+      "incorrecto": 6,
+      "1_ocr": 10,
+      "2_crf": 9,
+      "3_lexico": 11,
+      "4_umbral": 2,
+      "5_validacion": 0
+    },
+    "dosis": {
+      "ok": 23,
+      "incorrecto": 2,
+      "1_ocr": 17,
+      "2_crf": 0,
+      "3_lexico": 0,
+      "4_umbral": 0,
+      "5_validacion": 16
+    }
+  },
+  "diagnostico_por_foto": {
+    "ALERCAS2.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Acemuk600.jpeg": {
+      "marca": "ok",
+      "droga": "3_lexico",
+      "dosis": "1_ocr"
+    },
+    "AerotinaLoratadina.jpeg": {
+      "marca": "2_crf",
+      "droga": "ok"
+    },
+    "Alercas.jpeg": {
+      "marca": "ok",
+      "droga": "1_ocr"
+    },
+    "AlerprivD.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr"
+    },
+    "Alplax.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Antihemorrodial_Denver_Farma.jpeg": {
+      "marca": "incorrecto",
+      "droga": "ok"
+    },
+    "Athos.jpeg": {
+      "marca": "2_crf",
+      "droga": "2_crf"
+    },
+    "BETASONE-G-FL.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "BILIP.jpeg": {
+      "marca": "1_ocr",
+      "droga": "4_umbral",
+      "dosis": "1_ocr"
+    },
+    "BLOKIUM_P_75.jpeg": {
+      "marca": "ok",
+      "droga": "1_ocr",
+      "dosis": "1_ocr"
+    },
+    "Berlofen.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "BetnovateN.jpeg": {
+      "marca": "4_umbral",
+      "droga": "ok"
+    },
+    "Bronquisedan.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr"
+    },
+    "Cefalexina_Argentina_Duo.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "CilnadolForte.jpeg": {
+      "marca": "ok",
+      "droga": "3_lexico",
+      "dosis": "ok"
+    },
+    "Ciprofloxacina.jpeg": {
+      "marca": "ok",
+      "droga": "2_crf",
+      "dosis": "1_ocr"
+    },
+    "Ciriax500.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "1_ocr"
+    },
+    "Contractril.jpeg": {
+      "marca": "incorrecto",
+      "droga": "ok"
+    },
+    "Corega.jpeg": {
+      "marca": "incorrecto"
+    },
+    "CorteroidBetametasona.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Corticas.jpeg": {
+      "marca": "3_lexico",
+      "droga": "3_lexico"
+    },
+    "D.B.I_AP.jpeg": {
+      "marca": "1_ocr",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "DELTAR.jpeg": {
+      "marca": "ok",
+      "droga": "incorrecto"
+    },
+    "DROPSTAR.jpeg": {
+      "marca": "ok",
+      "droga": "3_lexico",
+      "dosis": "5_validacion"
+    },
+    "Damsel.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "Decidex.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Doricoxib120.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "1_ocr"
+    },
+    "Enantyum.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Ernex_Rosa.jpeg": {
+      "marca": "4_umbral",
+      "droga": "ok"
+    },
+    "FOTAMICIN.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Fabogesic_Plen.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "FactorA-G200.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "1_ocr"
+    },
+    "Frenaler_Cort.jpeg": {
+      "marca": "incorrecto",
+      "droga": "ok"
+    },
+    "FuradantinaMC.jpeg": {
+      "marca": "4_umbral",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Gargaletas.jpeg": {
+      "marca": "incorrecto",
+      "droga": "ok"
+    },
+    "GatimicinForte.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "1_ocr"
+    },
+    "Geniol.jpeg": {
+      "marca": "4_umbral",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "Gotabiotic.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Hepatalgina.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr"
+    },
+    "Hidrolac.jpeg": {
+      "marca": "incorrecto",
+      "droga": "2_crf"
+    },
+    "IbupiracMigra.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "IbupiretasJunior.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "LOTEMAX.jpeg": {
+      "marca": "2_crf",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "LidilCort.jpeg": {
+      "marca": "incorrecto",
+      "droga": "4_umbral"
+    },
+    "Lidopril.jpeg": {
+      "marca": "2_crf",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "Losacor-D.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Microsona1%.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Motrax_72.jpeg": {
+      "marca": "3_lexico",
+      "droga": "3_lexico"
+    },
+    "Muelita.jpeg": {
+      "marca": "2_crf",
+      "droga": "incorrecto",
+      "dosis": "5_validacion"
+    },
+    "Mupax.jpeg": {
+      "marca": "2_crf",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Mupax2.jpeg": {
+      "marca": "2_crf",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Nabila5.jpeg": {
+      "marca": "ok",
+      "droga": "3_lexico",
+      "dosis": "1_ocr"
+    },
+    "Natropas_Cinarizina.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Neumoterol400.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "1_ocr"
+    },
+    "Nor2.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "NoranatSR.jpeg": {
+      "marca": "ok",
+      "droga": "2_crf",
+      "dosis": "ok"
+    },
+    "OXA50.jpeg": {
+      "marca": "ok",
+      "droga": "2_crf",
+      "dosis": "1_ocr"
+    },
+    "OdartronODT.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr",
+      "dosis": "incorrecto"
+    },
+    "OravilCB.jpeg": {
+      "marca": "2_crf",
+      "droga": "2_crf",
+      "dosis": "5_validacion"
+    },
+    "PAXON100.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Paldar H.jpeg": {
+      "marca": "ok",
+      "droga": "incorrecto"
+    },
+    "Pausafren-t.jpeg": {
+      "marca": "3_lexico",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "PlatsulA.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Poviral.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "QuraPlus.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr",
+      "dosis": "1_ocr"
+    },
+    "RACORVAL_D160_12_5.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "1_ocr"
+    },
+    "RINO-B_NEBU2.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr"
+    },
+    "Raquiferol_D3_Mini_Caps.jpeg": {
+      "marca": "incorrecto",
+      "droga": "2_crf",
+      "dosis": "5_validacion"
+    },
+    "Regulip.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr",
+      "dosis": "5_validacion"
+    },
+    "Reliveran_Sublingual.jpeg": {
+      "marca": "2_crf",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Relopat200_Trimebutina200.jpeg": {
+      "marca": "ok",
+      "droga": "3_lexico",
+      "dosis": "ok"
+    },
+    "Relpax.jpeg": {
+      "marca": "3_lexico",
+      "droga": "3_lexico",
+      "dosis": "5_validacion"
+    },
+    "Rino-B_Nebu.jpeg": {
+      "marca": "1_ocr",
+      "droga": "1_ocr"
+    },
+    "SINLIP10.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "SL_B12.jpeg": {
+      "marca": "incorrecto",
+      "droga": "3_lexico",
+      "dosis": "5_validacion"
+    },
+    "SertalCompuesto.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "SinalgicoSL.jpeg": {
+      "marca": "3_lexico",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Sincerum.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "Systane.jpeg": {
+      "marca": "4_umbral",
+      "droga": "ok"
+    },
+    "T-FORTE.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "T4Montpellier.jpeg": {
+      "marca": "1_ocr",
+      "droga": "3_lexico",
+      "dosis": "1_ocr"
+    },
+    "T4_Montpellier50.jpeg": {
+      "marca": "3_lexico",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Tafirol.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "5_validacion"
+    },
+    "Tafirol_pichu.jpeg": {
+      "marca": "3_lexico",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "Taural.jpeg": {
+      "marca": "ok",
+      "droga": "3_lexico"
+    },
+    "Toflux.jpeg": {
+      "marca": "ok",
+      "droga": "incorrecto",
+      "dosis": "1_ocr"
+    },
+    "Tolvar.jpeg": {
+      "marca": "2_crf",
+      "droga": "incorrecto",
+      "dosis": "5_validacion"
+    },
+    "Tribiocort.jpeg": {
+      "marca": "ok",
+      "droga": "ok"
+    },
+    "TripD3.jpeg": {
+      "marca": "4_umbral",
+      "droga": "2_crf",
+      "dosis": "1_ocr"
+    },
+    "UltrabioticDuo.jpeg": {
+      "marca": "ok",
+      "droga": "incorrecto",
+      "dosis": "incorrecto"
+    },
+    "VentolinSalbutamol.jpeg": {
+      "marca": "ok",
+      "droga": "2_crf",
+      "dosis": "1_ocr"
+    },
+    "ibupirac2.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    },
+    "ibupirac600mg.jpeg": {
+      "marca": "ok",
+      "droga": "ok",
+      "dosis": "ok"
+    }
+  },
+  "curvas_umbral": {
+    "0.3": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.7553191489361702,
+          "exact_estricta": 0.5070422535211268,
+          "exact_nucleo": 0.8169014084507042
+        },
+        "droga": {
+          "cobertura": 0.7096774193548387,
+          "exact_estricta": 0.8787878787878788,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2414
+    },
+    "0.35": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.7446808510638298,
+          "exact_estricta": 0.5,
+          "exact_nucleo": 0.8142857142857143
+        },
+        "droga": {
+          "cobertura": 0.7096774193548387,
+          "exact_estricta": 0.8787878787878788,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2414
+    },
+    "0.4": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.7340425531914894,
+          "exact_estricta": 0.5072463768115942,
+          "exact_nucleo": 0.8405797101449275
+        },
+        "droga": {
+          "cobertura": 0.6881720430107527,
+          "exact_estricta": 0.875,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2241
+    },
+    "0.45": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.7340425531914894,
+          "exact_estricta": 0.5072463768115942,
+          "exact_nucleo": 0.8405797101449275
+        },
+        "droga": {
+          "cobertura": 0.6881720430107527,
+          "exact_estricta": 0.875,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2241
+    },
+    "0.5": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.7340425531914894,
+          "exact_estricta": 0.5072463768115942,
+          "exact_nucleo": 0.8405797101449275
+        },
+        "droga": {
+          "cobertura": 0.6666666666666666,
+          "exact_estricta": 0.8870967741935484,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2241
+    },
+    "0.55": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.723404255319149,
+          "exact_estricta": 0.5147058823529411,
+          "exact_nucleo": 0.8382352941176471
+        },
+        "droga": {
+          "cobertura": 0.6666666666666666,
+          "exact_estricta": 0.8870967741935484,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2241
+    },
+    "0.6": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.7021276595744681,
+          "exact_estricta": 0.5151515151515151,
+          "exact_nucleo": 0.8333333333333334
+        },
+        "droga": {
+          "cobertura": 0.6559139784946236,
+          "exact_estricta": 0.8852459016393442,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.41379310344827586,
+          "exact_estricta": 0.9583333333333334,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2069
+    },
+    "0.65": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.6595744680851063,
+          "exact_estricta": 0.5483870967741935,
+          "exact_nucleo": 0.8387096774193549
+        },
+        "droga": {
+          "cobertura": 0.6559139784946236,
+          "exact_estricta": 0.8852459016393442,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.43103448275862066,
+          "exact_estricta": 0.92,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.1897
+    },
+    "0.7": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.6382978723404256,
+          "exact_estricta": 0.5666666666666667,
+          "exact_nucleo": 0.85
+        },
+        "droga": {
+          "cobertura": 0.6559139784946236,
+          "exact_estricta": 0.9016393442622951,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.43103448275862066,
+          "exact_estricta": 0.92,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2069
+    },
+    "0.75": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.6276595744680851,
+          "exact_estricta": 0.576271186440678,
+          "exact_nucleo": 0.864406779661017
+        },
+        "droga": {
+          "cobertura": 0.5913978494623656,
+          "exact_estricta": 0.9090909090909091,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.43103448275862066,
+          "exact_estricta": 0.92,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.2069
+    },
+    "0.8": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.5851063829787234,
+          "exact_estricta": 0.5818181818181818,
+          "exact_nucleo": 0.8545454545454545
+        },
+        "droga": {
+          "cobertura": 0.5591397849462365,
+          "exact_estricta": 0.9230769230769231,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.43103448275862066,
+          "exact_estricta": 0.92,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.1552
+    },
+    "0.85": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.574468085106383,
+          "exact_estricta": 0.5925925925925926,
+          "exact_nucleo": 0.9074074074074074
+        },
+        "droga": {
+          "cobertura": 0.5053763440860215,
+          "exact_estricta": 0.9148936170212766,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.39655172413793105,
+          "exact_estricta": 0.9130434782608695,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.1552
+    },
+    "0.9": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.5,
+          "exact_estricta": 0.5957446808510638,
+          "exact_nucleo": 0.8936170212765957
+        },
+        "droga": {
+          "cobertura": 0.3225806451612903,
+          "exact_estricta": 0.9333333333333333,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.25862068965517243,
+          "exact_estricta": 0.8666666666666667,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.069
+    },
+    "0.95": {
+      "campos": {
+        "marca": {
+          "cobertura": 0.3829787234042553,
+          "exact_estricta": 0.5833333333333334,
+          "exact_nucleo": 0.9166666666666666
+        },
+        "droga": {
+          "cobertura": 0.17204301075268819,
+          "exact_estricta": 0.9375,
+          "exact_nucleo": null
+        },
+        "dosis": {
+          "cobertura": 0.15517241379310345,
+          "exact_estricta": 0.8888888888888888,
+          "exact_nucleo": null
+        }
+      },
+      "identificacion_completa": 0.0172
+    }
+  }
+}

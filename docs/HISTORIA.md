@@ -599,18 +599,167 @@ Tesseract permanece en el código para reproducir la comparación (notebook 07).
 
 ---
 
+## 15. Análisis de error por etapa y calibración de umbrales (ago 2026)
+
+### Antecedente: selección de candidata por validación léxica
+
+Al procesar una caja, el CRF no propone una sola entidad por campo sino varias:
+la marca real y, habitualmente, algún fragmento de leyenda del envase. El
+pipeline tomaba la de mayor confianza del CRF y recién entonces la validaba
+contra el léxico, de modo que una candidata correcta podía descartarse antes de
+ser evaluada. El caso que lo evidenció fue una caja de ALPLAX, donde el CRF
+prefería el fragmento "PSI IV" (confianza 0,96) sobre "ALPLAX 0,5" (0,77), y
+ALPLAX —que el clasificador de léxico valida con 0,97— nunca llegaba a
+considerarse.
+
+Se modificó la selección para evaluar **todas** las candidatas propuestas y
+conservar la de mayor confianza final. El criterio conservador no cambia (la
+confianza sigue siendo el mínimo entre la del CRF y la del clasificador); cambia
+únicamente el orden en que se examinan. El efecto sobre las 94 fotos fue un
+aumento de cobertura en marca (58,5 % a 63,8 %) y droga (58,1 % a 65,6 %), con
+la identificación completa pasando de 17,2 % a 20,7 %, a costa de una caída leve
+de exactitud (marca núcleo de 89,1 % a 85,0 %).
+
+### Motivación: el sistema rechaza más de lo que se equivoca
+
+Las métricas acumuladas mostraban un patrón consistente: exactitud alta (85–92 %)
+junto con cobertura baja (43–66 %). Expresado en términos del usuario, el sistema
+callaba entre cuatro y diecisiete veces más de lo que se equivocaba. El margen de
+mejora estaba, por lo tanto, en los rechazos y no en los errores.
+
+Se planteó inicialmente flexibilizar la validación contra el dataset maestro:
+aceptar la lectura sin verificarla cuando los tres campos superasen el umbral,
+bajo la hipótesis de que el registro rechazaba lecturas correctas de
+medicamentos no incorporados al maestro. La verificación de esa hipótesis
+produjo un resultado relevante para el diseño: ante palabras ausentes del
+vocabulario cerrado, el clasificador de léxico **no asigna una clase incorrecta
+con confianza alta, sino que su confianza se desploma** (marcas reales como
+TOLVAR, LOTEMAX o RELPAX obtienen confianzas de 0,09 a 0,14 sobre la clase más
+próxima). Es una propiedad deseable —el umbral basta para impedir la sustitución
+silenciosa de una marca por otra— pero implica que, para un medicamento ausente
+del registro, la confianza nunca alcanza el umbral y la regla propuesta no
+llegaría a activarse. El vínculo con el maestro que limita la cobertura no es la
+validación cruzada de la dosis, sino el vocabulario cerrado del clasificador.
+
+### Metodología: caché de lectura y diagnóstico por etapa
+
+Las métricas agregadas de cobertura no indican **en qué punto** del pipeline se
+pierde cada lectura, y cada etapa admite soluciones distintas. Se construyó por
+ello un procedimiento de análisis de error (notebook `08_analisis_error`) con dos
+componentes.
+
+El primero es un **caché de la lectura óptica**: el texto que el motor OCR extrae
+de cada una de las 94 fotos se almacena en disco. Como el OCR es la etapa costosa
+del pipeline, disponer de su salida permite ejecutar cualquier experimento
+posterior sobre el etiquetado, el reconocimiento léxico, los umbrales o las
+reglas de validación sin volver a procesar las imágenes, reduciendo el ciclo de
+experimentación de minutos a segundos.
+
+El segundo es la **atribución de cada pérdida a una etapa**, evaluadas en cadena:
+lectura óptica, etiquetado del CRF, reconocimiento léxico, umbral de confianza y
+reglas de validación. Determinar si el OCR leyó una palabra exige tolerar el daño
+que el propio OCR introduce; se empleó para ello una comparación por similitud de
+caracteres **exclusivamente como instrumento de medición**, sin intervención
+alguna en las decisiones del pipeline, que continúa sin utilizar coincidencia
+aproximada.
+
+### Resultados
+
+**Distribución de las pérdidas por etapa** (94 fotos, umbral 0,70):
+
+| Etapa | Marca (n=94) | Droga (n=93) | Dosis (n=58) |
+|---|---|---|---|
+| Correcto | 54 % | 59 % | 40 % |
+| Incorrecto | 10 % | 6 % | 3 % |
+| Lectura óptica | 12 % | 11 % | **29 %** |
+| Etiquetado (CRF) | 11 % | 10 % | 0 % |
+| Reconocimiento léxico | 7 % | **12 %** | 0 % |
+| Umbral de confianza | 6 % | 2 % | 0 % |
+| Reglas de validación | 0 % | 0 % | **28 %** |
+
+Los tres campos presentan diagnósticos distintos, lo que confirma que un
+tratamiento uniforme no es adecuado:
+
+- La **dosis** no registra ninguna pérdida en el etiquetado, el reconocimiento ni
+  el umbral. El modelo la interpreta correctamente siempre que la lectura óptica
+  la capture; la totalidad de sus pérdidas se reparte entre lo que el OCR no lee
+  (29 %) y lo que las reglas de validación rechazan (28 %). Las dieciséis
+  lecturas rechazadas por validación resultaron todas correctas: corresponden a
+  presentaciones ausentes del registro (Tafirol Forte 650 mg, Relpax 40 mg,
+  Raquiferol 25.000 UI, entre otras), no a errores de lectura.
+- La **marca** distribuye sus pérdidas de manera pareja entre las cuatro etapas,
+  lo que explica la resistencia del problema a las intervenciones puntuales
+  ensayadas previamente: no existe una causa dominante sobre la que actuar.
+- La **droga** concentra su mayor pérdida en el reconocimiento léxico (12 %), por
+  encima de la lectura óptica y del etiquetado, lo que señala la ampliación del
+  dataset maestro como la intervención de mayor rendimiento para ese campo.
+
+**Calibración del umbral.** El valor 0,70 se había fijado al construir el
+pipeline, antes de disponer de fotografías reales, y se aplicaba por igual a los
+tres campos pese a que las confianzas tienen naturaleza distinta (en marca y
+droga intervienen dos modelos independientes; en la dosis, únicamente la marginal
+del CRF). El barrido del umbral entre 0,30 y 0,95 mostró que 0,50 aumenta la
+cobertura de marca de 64 % a 73 % con un punto de exactitud de diferencia. La
+verificación en las particiones de desarrollo y prueba se realizó sobre el número
+absoluto de marcas correctamente comunicadas, métrica menos sensible al tamaño
+reducido del conjunto de prueba: 36 a 41 en desarrollo y 15 a 17 en prueba. La
+mejora se sostiene en ambas particiones. La curva de la dosis, en cambio, se
+mantiene plana en todo el rango, coherente con la ausencia de pérdidas atribuidas
+al umbral en ese campo.
+
+### Decisiones de diseño
+
+La validación contra el registro oficial pasa de operar como **veto** a operar
+como **señal de certeza**, con tres niveles de respuesta: lectura verificada
+(supera el umbral y la dosis figura en el registro), lectura no verificada
+(supera el umbral pero la dosis no consta en el registro, y se comunica
+advirtiendo esa condición) y lectura insuficiente. El fundamento es que rechazar
+una lectura correcta y comunicarla acompañada de su grado de certeza no son
+equivalentes desde el punto de vista del usuario: la segunda opción preserva la
+información sin atribuirle una garantía que el sistema no puede ofrecer.
+
+Se descartó la variante de suprimir la validación cuando los tres campos superan
+el umbral. La dosis dispone de una sola comprobación de confianza —la marginal
+del CRF, que estima si el fragmento *es* una dosis, no si sus dígitos se leyeron
+correctamente— frente a las dos de marca y droga; la validación cruzada cumple
+la función de segunda comprobación, y su supresión reabriría el escenario que
+motivó su incorporación (sección 7).
+
+Ante una lectura insuficiente se adopta la **comunicación de información
+parcial** en lugar de solicitar una nueva captura completa: exigir los tres
+campos simultáneamente resultaría más restrictivo que el comportamiento actual,
+y para el caso de uso principal —identificar qué medicamento se está por tomar—
+el principio activo y la dosis suelen ser suficientes. Como línea de trabajo
+posterior se establece la **captura múltiple**: combinar dos o tres tomas
+conservando la mejor lectura de cada campo. El barrido de umbrales situó el
+techo de identificación completa en 24 %, lo que indica que la limitación no está
+en la lectura de los campos sino en que rara vez se leen los tres correctamente
+en una misma fotografía.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
 validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipeline
 de inferencia con umbrales y capas de seguridad para la dosis · OCR con
-preprocesamiento ajustado con evidencia real · evaluación sobre 29 fotos reales
-(droga y dosis con 100% de exactitud entre las aceptadas) · API HTTP (FastAPI) ·
-base de datos de usuarios (PostgreSQL) con minimización de datos sensibles ·
-empaquetado en Docker.
+EasyOCR adoptado tras comparación controlada · evaluación sobre 94 fotos reales
+con partición dev/test · análisis de error por etapa y calibración de umbrales
+sobre evidencia · API HTTP (FastAPI) · base de datos de usuarios (PostgreSQL)
+con minimización de datos sensibles · empaquetado en Docker.
 
 **Pendiente**:
-1. Ampliar el conjunto de fotos hacia 30-50 para robustecer las métricas finales.
-2. Mitigación de la lectura de marca (cuello de botella): captura guiada e
-   información parcial, del lado de la aplicación.
-3. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
+1. Implementar los tres niveles de certeza y la comunicación de información
+   parcial, con el umbral recalibrado según el análisis de la sección 15.
+2. Captura múltiple: combinar varias tomas conservando la mejor lectura de cada
+   campo. El análisis de umbrales sitúa en 24 % el techo de identificación
+   completa con captura única.
+3. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
+   presenta ausencias que explican la mayor pérdida del principio activo y una
+   parte sustancial de los rechazos de dosis.
+4. Adecuar el simulador de errores de OCR al motor en uso: el generador de datos
+   sintéticos reproduce los errores característicos del OCR clásico, mientras que
+   el motor adoptado presenta un perfil de error distinto.
+5. Ampliar el conjunto de evaluación: con 28 fotografías en la partición de
+   prueba, cada caso representa 3,6 puntos porcentuales.
+6. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
