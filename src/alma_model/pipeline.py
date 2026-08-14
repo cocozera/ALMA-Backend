@@ -94,6 +94,12 @@ class Campo:
     valor: str | None  # el valor final a verbalizar (None si no es confiable)
     confianza: float
     texto_ocr: str  # lo que el OCR leyó originalmente
+    # ¿El valor pudo contrastarse contra el registro oficial (ANMAT/PAMI)?
+    # Marca y droga lo están siempre por construcción: el clasificador de léxico
+    # solo puede emitir palabras que existen en el maestro. La dosis puede quedar
+    # en False: se leyó bien y es coherente, pero el registro no tiene esa
+    # presentación (ver _validar_dosis_semantica).
+    verificado: bool = True
 
 
 @dataclass
@@ -101,11 +107,25 @@ class Identificacion:
     marca: Campo | None = None
     droga: Campo | None = None
     dosis: Campo | None = None
+    # Falta información: la app debe pedir una nueva captura de ese campo.
     alertas: list[str] = field(default_factory=list)
+    # Hay información, pero con reservas: se comunica advirtiendo la limitación.
+    # Distinguirlas importa porque piden acciones opuestas al usuario (repetir la
+    # foto vs. escuchar el dato con una salvedad).
+    advertencias: list[str] = field(default_factory=list)
 
     @property
     def confiable(self) -> bool:
-        return not self.alertas
+        # Certeza plena: todo lo leído se verificó contra el registro oficial.
+        return not self.alertas and not self.advertencias
+
+    @property
+    def comunicable(self) -> bool:
+        # Hay algo para decirle al usuario, aunque sea parcial o sin verificar.
+        return any(
+            c is not None and c.valor is not None
+            for c in (self.marca, self.droga, self.dosis)
+        )
 
 
 def _extraer_entidades(tokens: list[str], etiquetas: list[str], marginales) -> dict:
@@ -280,27 +300,50 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
     else:
         palabras, conf_crf = max(entidades["DOSIS"], key=lambda e: e[1])
         texto_original = " ".join(palabras)
-        dosis, valida = normalizar_dosis(texto_original)
-        if valida and conf_crf >= umbral:
-            valida, motivo = _validar_dosis_semantica(resultado, dosis)
+        dosis, formato_ok = normalizar_dosis(texto_original)
+        if formato_ok and conf_crf >= umbral:
+            estado, mensaje = _validar_dosis_semantica(resultado, dosis)
         else:
-            motivo = "No se pudo leer la dosis con claridad, volvé a intentar"
-        if valida:
-            resultado.dosis = Campo(dosis, conf_crf, texto_original)
-        else:
+            estado = "rechazada"
+            mensaje = "No se pudo leer la dosis con claridad, volvé a intentar"
+        if estado == "rechazada":
             resultado.dosis = Campo(None, conf_crf, texto_original)
-            resultado.alertas.append(motivo)
+            resultado.alertas.append(mensaje)
+        else:
+            resultado.dosis = Campo(
+                dosis, conf_crf, texto_original, verificado=(estado == "verificada")
+            )
+            if estado == "sin_verificar":
+                resultado.advertencias.append(mensaje)
 
     return resultado
 
 
-def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[bool, str]:
-    # Reglas de seguridad semántica sobre una dosis bien formada.
+def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[str, str]:
+    # Reglas de seguridad semántica sobre una dosis bien formada. Devuelve
+    # (estado, mensaje) con estado en {"verificada", "sin_verificar", "rechazada"}.
+    #
+    # Las dos reglas tienen fuerza distinta, y la evidencia de las 94 fotos es lo
+    # que las separa (notebook 08):
+    #
+    # 1. COHERENCIA (veto). Una dosis sin marca ni droga aceptadas es inútil para
+    #    el usuario y peligrosa: fue el caso del "3%" leído del diseño de una caja,
+    #    que pasaba el CRF con 0.99 y tenía formato válido. Se sigue rechazando.
+    #
+    # 2. REGISTRO (señal). Que la dosis figure entre las registradas para ese
+    #    medicamento se usa ahora como grado de certeza y no como veto. Motivo: de
+    #    las 58 dosis con verdad conocida, 16 se rechazaban por esta regla y las 16
+    #    eran lecturas CORRECTAS — presentaciones reales ausentes del maestro
+    #    (Tafirol Forte 650 mg, Relpax 40 mg, Raquiferol 25.000 UI). El registro
+    #    disponible (Vademécum 2018 + PAMI) tiene huecos, y no poder confirmar un
+    #    dato no equivale a que el dato sea falso. Se informa advirtiendo la
+    #    limitación, que es lo que haría un profesional ante un envase que no
+    #    puede contrastar.
     m = _modelos()
     marca_ok = resultado.marca is not None and resultado.marca.valor is not None
     droga_ok = resultado.droga is not None and resultado.droga.valor is not None
     if not marca_ok and not droga_ok:
-        return False, (
+        return "rechazada", (
             "Se leyó una dosis pero no la marca ni la droga; volvé a intentar"
         )
 
@@ -312,10 +355,10 @@ def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[boo
         conocidas |= m["dosis_por_droga"].get(_norm(resultado.droga.valor), set())
 
     if _norm_dosis(dosis) in conocidas:
-        return True, ""
-    return False, (
-        "La dosis leída no coincide con las registradas para este medicamento, "
-        "volvé a intentar"
+        return "verificada", ""
+    return "sin_verificar", (
+        "La dosis leída no figura en el registro oficial para este medicamento: "
+        "se informa sin poder confirmarla"
     )
 
 
@@ -329,11 +372,13 @@ def _demo(texto: str, umbral: float = UMBRAL_DEFAULT) -> None:
         elif campo.valor is None:
             print(f"  {nombre.upper():<6} RECHAZADA (conf {campo.confianza:.2f}, OCR: '{campo.texto_ocr}')")
         else:
-            print(f"  {nombre.upper():<6} {campo.valor}  (conf {campo.confianza:.2f}, OCR: '{campo.texto_ocr}')")
-    if r.alertas:
-        for alerta in r.alertas:
-            print(f"  ALERTA: {alerta}")
-    else:
+            sello = "" if campo.verificado else "  [SIN VERIFICAR]"
+            print(f"  {nombre.upper():<6} {campo.valor}{sello}  (conf {campo.confianza:.2f}, OCR: '{campo.texto_ocr}')")
+    for advertencia in r.advertencias:
+        print(f"  ADVERTENCIA: {advertencia}")
+    for alerta in r.alertas:
+        print(f"  ALERTA: {alerta}")
+    if r.confiable:
         print("  Lectura completa y confiable")
 
 

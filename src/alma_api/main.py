@@ -64,22 +64,30 @@ class CampoResp(BaseModel):
     valor: str | None  # texto a verbalizar; null si no fue confiable
     confianza: float  # 0-1
     texto_ocr: str  # lo que el OCR leyó, para trazabilidad
+    verificado: bool  # ¿se pudo contrastar contra el registro oficial?
 
     @classmethod
     def desde(cls, campo: Campo | None) -> "CampoResp | None":
         if campo is None:
             return None
         return cls(valor=campo.valor, confianza=round(campo.confianza, 4),
-                   texto_ocr=campo.texto_ocr)
+                   texto_ocr=campo.texto_ocr, verificado=campo.verificado)
 
 
 class Respuesta(BaseModel):
-    confiable: bool  # True si no hubo ninguna alerta
+    # Tres niveles de certeza para que la app elija cómo verbalizar:
+    #   confiable=True                    -> se comunica sin reservas
+    #   advertencias no vacías            -> se comunica agregando la salvedad
+    #   alertas no vacías                 -> falta ese dato, pedir nueva captura
+    # Los dos últimos pueden darse a la vez (un campo leído sin verificar y otro
+    # que no se pudo leer).
+    confiable: bool  # True solo si no hubo alertas NI advertencias
     marca: CampoResp | None
     droga: CampoResp | None
     dosis: CampoResp | None
-    alertas: list[str]  # mensajes de relectura para el usuario
-    confianza_ocr: float  # calidad de lectura de Tesseract, 0-100
+    alertas: list[str]  # falta información: pedir nueva captura de ese campo
+    advertencias: list[str]  # hay información, pero sin poder confirmarla
+    confianza_ocr: float  # calidad de lectura del motor OCR, 0-100
     texto_ocr: str  # texto crudo completo del OCR
 
     @classmethod
@@ -90,6 +98,7 @@ class Respuesta(BaseModel):
             droga=CampoResp.desde(ident.droga),
             dosis=CampoResp.desde(ident.dosis),
             alertas=ident.alertas,
+            advertencias=ident.advertencias,
             confianza_ocr=round(conf_ocr, 1),
             texto_ocr=texto,
         )
