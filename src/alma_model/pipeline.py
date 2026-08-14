@@ -198,6 +198,45 @@ def _reconocer_entidad(
     return " ".join(p for p, _ in conservadas), min(c for _, c in conservadas)
 
 
+
+def _elegir_candidata(
+    candidatas: list[tuple[list[str], float]], campo: str, umbral: float
+) -> tuple[str | None, float, str]:
+    # Elige, entre todas las entidades que el CRF propuso para un campo, la que
+    # mejor valida contra el léxico. Devuelve (valor, confianza, texto_ocr).
+    #
+    # El CRF suele proponer más de una candidata: la marca real y algún fragmento
+    # de leyenda del envase. Quedarse con la de mayor confianza del CRF descartaba
+    # la correcta antes de mirarla (falla real: en una caja de ALPLAX el CRF
+    # prefirió "PSI IV" con 0.96 sobre "ALPLAX 0,5" con 0.77, y ALPLAX -que el
+    # clasificador valida a 0.97- nunca llegaba a evaluarse). Se evalúan todas y
+    # gana la de mayor confianza final, que sigue siendo el mínimo entre CRF y
+    # clasificador: el criterio conservador no cambia, solo el orden en que se
+    # miran las candidatas.
+    excluir = SALES_QUIMICAS if campo == "DROGA" else LABORATORIOS | PALABRAS_NO_MARCA
+    mejor: tuple[str, float, str] | None = None
+    respaldo: tuple[float, float, str] | None = None
+    for palabras, conf_crf in candidatas:
+        valor, conf_clf = _reconocer_entidad(palabras, umbral, excluir)
+        confianza = min(conf_crf, conf_clf)
+        texto_original = " ".join(palabras)
+        # Si ninguna valida, se informa la que el CRF prefirió, para conservar la
+        # trazabilidad de lo que el OCR leyó.
+        if respaldo is None or conf_crf > respaldo[0]:
+            respaldo = (conf_crf, confianza, texto_original)
+        # Una marca compuesta solo por formas farmacéuticas no identifica nada.
+        solo_forma = valor is not None and campo == "MARCA" and all(
+            _norm(p) in FORMAS_FARMACEUTICAS for p in valor.split()
+        )
+        if valor is not None and confianza >= umbral and not solo_forma:
+            if mejor is None or confianza > mejor[1]:
+                mejor = (valor, confianza, texto_original)
+    if mejor is not None:
+        return mejor
+    _, confianza, texto_original = respaldo
+    return None, confianza, texto_original
+
+
 def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacion:
     # Identifica marca, droga y dosis a partir del texto crudo del OCR.
     m = _modelos()
@@ -213,28 +252,17 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
     marginales = m["crf"].predict_marginals_single(features)
     entidades = _extraer_entidades(tokens, etiquetas, marginales)
 
-    # MARCA y DROGA: mejor entidad por confianza CRF -> post-filtro + clasificador.
+    # MARCA y DROGA: todas las entidades del CRF -> post-filtro + clasificador.
     # Confianza final conservadora: mínimo entre la del CRF y la del clasificador.
     for campo, nombre in (("MARCA", "marca"), ("DROGA", "droga")):
         if not entidades[campo]:
             resultado.alertas.append(f"No se encontró {nombre} en el texto")
             continue
-        palabras, conf_crf = max(entidades[campo], key=lambda e: e[1])
-        texto_original = " ".join(palabras)
-        if campo == "DROGA":
-            excluir = SALES_QUIMICAS
-        else:  # MARCA: se descartan laboratorios y palabras genéricas del envase
-            excluir = LABORATORIOS | PALABRAS_NO_MARCA
-        valor, conf_clf = _reconocer_entidad(palabras, umbral, excluir)
-        confianza = min(conf_crf, conf_clf)
-        # Una marca compuesta solo por formas farmacéuticas no identifica nada.
-        solo_forma = valor is not None and campo == "MARCA" and all(
-            _norm(p) in FORMAS_FARMACEUTICAS for p in valor.split()
+        valor, confianza, texto_original = _elegir_candidata(
+            entidades[campo], campo, umbral
         )
-        if valor is not None and confianza >= umbral and not solo_forma:
-            setattr(resultado, nombre, Campo(valor, confianza, texto_original))
-        else:
-            setattr(resultado, nombre, Campo(None, confianza, texto_original))
+        setattr(resultado, nombre, Campo(valor, confianza, texto_original))
+        if valor is None:
             resultado.alertas.append(
                 f"No se pudo leer la {nombre} con claridad, volvé a intentar"
             )

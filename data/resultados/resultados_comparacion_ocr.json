@@ -3,14 +3,14 @@
     "campos": [
       {
         "campo": "marca",
-        "cobertura": 0.40425531914893614,
-        "exact_estricta": 0.5526315789473685,
-        "exact_nucleo": 0.8421052631578947
+        "cobertura": 0.48936170212765956,
+        "exact_estricta": 0.5434782608695652,
+        "exact_nucleo": 0.8043478260869565
       },
       {
         "campo": "droga",
-        "cobertura": 0.40860215053763443,
-        "exact_estricta": 0.9210526315789473
+        "cobertura": 0.45161290322580644,
+        "exact_estricta": 0.8809523809523809
       },
       {
         "campo": "dosis",
@@ -19,42 +19,42 @@
       }
     ],
     "identificacion_completa": 0.0862,
-    "segundos": 44.3
+    "segundos": 45.1
   },
   "EasyOCR (sin prep)": {
     "campos": [
       {
         "campo": "marca",
-        "cobertura": 0.5851063829787234,
-        "exact_estricta": 0.5818181818181818,
-        "exact_nucleo": 0.8909090909090909
+        "cobertura": 0.6382978723404256,
+        "exact_estricta": 0.5666666666666667,
+        "exact_nucleo": 0.85
       },
       {
         "campo": "droga",
-        "cobertura": 0.5806451612903226,
-        "exact_estricta": 0.9259259259259259
+        "cobertura": 0.6559139784946236,
+        "exact_estricta": 0.9016393442622951
       },
       {
         "campo": "dosis",
-        "cobertura": 0.41379310344827586,
-        "exact_estricta": 0.9166666666666666
+        "cobertura": 0.43103448275862066,
+        "exact_estricta": 0.92
       }
     ],
-    "identificacion_completa": 0.1724,
-    "segundos": 289.3
+    "identificacion_completa": 0.2069,
+    "segundos": 285.2
   },
   "EasyOCR (prep)": {
     "campos": [
       {
         "campo": "marca",
-        "cobertura": 0.5957446808510638,
-        "exact_estricta": 0.625,
-        "exact_nucleo": 0.8928571428571429
+        "cobertura": 0.648936170212766,
+        "exact_estricta": 0.5901639344262295,
+        "exact_nucleo": 0.8688524590163934
       },
       {
         "campo": "droga",
-        "cobertura": 0.5376344086021505,
-        "exact_estricta": 0.92
+        "cobertura": 0.6021505376344086,
+        "exact_estricta": 0.8928571428571429
       },
       {
         "campo": "dosis",
@@ -63,6 +63,6 @@
       }
     ],
     "identificacion_completa": 0.1897,
-    "segundos": 457.0
+    "segundos": 477.7
   }
 }
