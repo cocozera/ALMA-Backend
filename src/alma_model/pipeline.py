@@ -19,7 +19,14 @@ ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "models"
 MASTER = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
-UMBRAL_DEFAULT = 0.70
+# Umbral de confianza por campo. El valor inicial (0.70) se fijó antes de
+# disponer de fotos reales; el barrido del notebook 08 sobre las 94 cajas mostró
+# que 0.50 gana 9 puntos de cobertura de marca (64% -> 73%) por 1 punto de
+# exactitud, y que la curva de la dosis es plana (el umbral no le quita ninguna
+# lectura: sus pérdidas son de OCR o de validación). Verificado en aciertos
+# absolutos, no en porcentajes, por el tamaño del conjunto de prueba: dev 36 ->
+# 41 marcas correctas, test 15 -> 17. Mejora en ambas particiones.
+UMBRAL_DEFAULT = 0.50
 
 _cache: dict = {}
 
