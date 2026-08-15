@@ -45,6 +45,85 @@ def _norm_dosis(texto: str) -> str:
 
 DOSIS_COMPUESTA_RE = re.compile(r"^(\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)+)(mg|mcg|ug|g|ui|%)$")
 
+# Plausibilidad farmacéutica de la dosis
+#
+# La validación de formato verifica sintaxis, no plausibilidad: "3%" es una dosis
+# sintácticamente perfecta, y por eso un "3%" leído de un elemento gráfico del
+# diseño de una caja de IBUPIRAC atravesó todas las defensas (sección 7). Mientras
+# la validación contra el registro operó como veto, ese caso quedaba cubierto;
+# al pasar a señal de certeza (para no perder presentaciones ausentes del maestro)
+# hace falta recuperar la defensa por otra vía que no dependa de que la dosis
+# exacta esté registrada.
+
+UNIDADES_EQUIV = {"µg": "mcg", "ug": "mcg", "u.i.": "ui", "u.i": "ui"}
+
+# Familia de magnitud de cada unidad. La comparación contra el registro se hace
+# por familia y no por símbolo: mg y mcg miden lo mismo en escalas distintas, y
+# exigir el símbolo exacto rechazaba lecturas correctas (falla real: SL B12 "1 mg"
+# descartada porque la vitamina B12 figura en el maestro en microgramos).
+FAMILIA_UNIDAD = {
+    "mg": "masa", "mcg": "masa", "g": "masa",
+    "%": "porcentaje",
+    "ui": "actividad",
+    "ml": "volumen",
+}
+
+# Rangos plausibles por unidad, generosos a propósito: solo descartan lo absurdo.
+# Los extremos salen de medicamentos reales (etinilestradiol 0,03 mg;
+# vitamina B12 5.000 mcg; vitamina D 100.000 UI; peróxido de benzoilo 10%).
+RANGOS_PLAUSIBLES = {
+    "mg": (0.01, 5000.0),
+    "mcg": (0.5, 50_000.0),
+    "g": (0.01, 500.0),
+    "ui": (1.0, 10_000_000.0),
+    "%": (0.001, 100.0),
+    "ml": (0.1, 1000.0),
+}
+
+# Formas farmacéuticas leídas del propio envase (no del maestro). Un sólido oral
+# nunca se dosifica en porcentaje: el porcentaje es de suspensiones, cremas y
+# gotas. Es lo único que separa "IBUPIRAC comprimidos 600 mg" de "IBUPIRAC
+# suspensión 4%", ambos productos reales de la misma marca — por eso el índice de
+# unidades por medicamento no alcanza para descartar el "3%".
+SOLIDOS_ORALES = {
+    "comprimido", "comprimidos", "comp", "capsula", "capsulas", "caps",
+    "gragea", "grageas", "tableta", "tabletas", "recubierto", "recubiertos",
+    "recubiertas", "blanda", "blandas", "masticable", "masticables",
+}
+NO_SOLIDOS = {
+    "suspension", "jarabe", "solucion", "gotas", "crema", "gel", "unguento",
+    "pomada", "locion", "aerosol", "spray", "emulsion", "ampolla", "ampollas",
+    "inyectable", "colirio", "oftalmica", "topico", "topica", "shampoo",
+    "ovulo", "ovulos", "supositorio", "supositorios", "polvo", "nebulizacion",
+    "oral",  # "suspensión oral" sin la palabra suspensión legible
+}
+
+UNIDAD_RE = re.compile(r"^([\d./]+)\s*([a-zµ%][a-zµ%./\s\d]*)$")
+MILES_RE = re.compile(r"^\d{1,3}\.\d{3}$")  # "25.000 UI": punto de miles, no decimal
+
+
+def _numero(texto: str) -> float | None:
+    # "25.000" son veinticinco mil, "0.03" son tres centésimas.
+    if MILES_RE.match(texto):
+        texto = texto.replace(".", "")
+    try:
+        return float(texto)
+    except ValueError:
+        return None
+
+
+def _unidad_y_valores(dosis: str) -> tuple[str | None, list[float]]:
+    # Descompone una dosis normalizada en (unidad base, valores numéricos).
+    # "50/500 mg" -> ("mg", [50, 500]) · "2 g/100 ml" -> ("g", [2])
+    m = UNIDAD_RE.match(_norm(dosis))
+    if not m:
+        return None, []
+    numeros, unidad = m.groups()
+    unidad = unidad.strip().split("/")[0].strip().rstrip(".")
+    unidad = UNIDADES_EQUIV.get(unidad, unidad)
+    valores = [v for v in (_numero(n) for n in numeros.split("/") if n) if v is not None]
+    return unidad, valores
+
 
 def _variantes_dosis(dosis: str) -> set[str]:
     # Formas equivalentes de una dosis del maestro para la validación cruzada.
@@ -70,20 +149,34 @@ def _modelos():
         # maestro para cada palabra de marca y cada principio activo.
         dosis_por_marca: dict[str, set] = defaultdict(set)
         dosis_por_droga: dict[str, set] = defaultdict(set)
+        # Índice de UNIDADES (mg, %, UI...) por medicamento. Es mucho más laxo que
+        # el de dosis exactas: el maestro puede no tener la presentación de 650 mg
+        # de un paracetamol, pero que el paracetamol se dosifica en miligramos —y
+        # nunca en porcentaje— está registrado de sobra. Eso permite descartar
+        # unidades imposibles sin exigir que la dosis exacta figure.
+        unidades_por_marca: dict[str, set] = defaultdict(set)
+        unidades_por_droga: dict[str, set] = defaultdict(set)
         with open(MASTER, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 if not row["dosis"]:
                     continue
                 variantes = _variantes_dosis(row["dosis"])
+                unidad, _ = _unidad_y_valores(row["dosis"])
                 for palabra in row["nombre_comercial"].split():
                     palabra = palabra.strip("()[]{},.;:")
                     if len(palabra) >= 3 and not palabra.isdigit():
                         dosis_por_marca[_norm(palabra)] |= variantes
+                        if unidad:
+                            unidades_por_marca[_norm(palabra)].add(unidad)
                 for mencion in re.split(r"\s*\+\s*", row["principio_activo"]):
                     if mencion.strip():
                         dosis_por_droga[_norm(mencion)] |= variantes
+                        if unidad:
+                            unidades_por_droga[_norm(mencion)].add(unidad)
         _cache["dosis_por_marca"] = dict(dosis_por_marca)
         _cache["dosis_por_droga"] = dict(dosis_por_droga)
+        _cache["unidades_por_marca"] = dict(unidades_por_marca)
+        _cache["unidades_por_droga"] = dict(unidades_por_droga)
     return _cache
 
 
@@ -302,7 +395,7 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         texto_original = " ".join(palabras)
         dosis, formato_ok = normalizar_dosis(texto_original)
         if formato_ok and conf_crf >= umbral:
-            estado, mensaje = _validar_dosis_semantica(resultado, dosis)
+            estado, mensaje = _validar_dosis_semantica(resultado, dosis, texto_ocr)
         else:
             estado = "rechazada"
             mensaje = "No se pudo leer la dosis con claridad, volvé a intentar"
@@ -319,7 +412,60 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
     return resultado
 
 
-def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[str, str]:
+def _dosis_plausible(
+    resultado: Identificacion, dosis: str, texto_ocr: str,
+    marca_ok: bool, droga_ok: bool,
+) -> tuple[bool, str]:
+    # Plausibilidad farmacéutica: descarta dosis sintácticamente válidas pero
+    # imposibles. A diferencia de la validación contra el registro, esto NO exige
+    # que la presentación exacta esté en el maestro, así que no castiga a los
+    # medicamentos cuya dosis no figura. Es veto y no señal: una dosis imposible
+    # no es "no verificable", es incorrecta.
+    m = _modelos()
+    unidad, valores = _unidad_y_valores(dosis)
+    if unidad is None or not valores:
+        return True, ""  # no se pudo analizar: no se concluye nada
+
+    # 1. Rango absoluto por unidad. Independiente del maestro.
+    rango = RANGOS_PLAUSIBLES.get(unidad)
+    if rango and any(not (rango[0] <= v <= rango[1]) for v in valores):
+        return False, (
+            "La dosis leída está fuera de los valores posibles, volvé a intentar"
+        )
+
+    # 2. La unidad debe ser una de las que ese medicamento usa. Un ibuprofeno se
+    #    dosifica en miligramos, nunca en porcentaje: así se descarta el "3%"
+    #    leído del diseño de la caja sin depender de que "600 mg" esté registrado.
+    registradas: set[str] = set()
+    if marca_ok:
+        for palabra in resultado.marca.valor.split():
+            registradas |= m["unidades_por_marca"].get(_norm(palabra), set())
+    if droga_ok:
+        registradas |= m["unidades_por_droga"].get(_norm(resultado.droga.valor), set())
+    familias = {FAMILIA_UNIDAD.get(u, u) for u in registradas}
+    if familias and FAMILIA_UNIDAD.get(unidad, unidad) not in familias:
+        return False, (
+            "La dosis leída no está en la unidad que corresponde a este "
+            "medicamento, volvé a intentar"
+        )
+
+    # 3. Coherencia con la forma farmacéutica impresa en el envase. Solo se aplica
+    #    al porcentaje, que es el caso inequívoco, y solo si el envase declara una
+    #    forma sólida sin ninguna mención de forma líquida o tópica: ante
+    #    ambigüedad o falta de datos no se concluye nada.
+    if unidad == "%":
+        palabras = {_norm(p).strip(".,;:()") for p in texto_ocr.split()}
+        if palabras & SOLIDOS_ORALES and not palabras & NO_SOLIDOS:
+            return False, (
+                "La dosis leída es un porcentaje pero el envase es de "
+                "comprimidos o cápsulas, volvé a intentar"
+            )
+    return True, ""
+
+
+def _validar_dosis_semantica(
+    resultado: Identificacion, dosis: str, texto_ocr: str
+) -> tuple[str, str]:
     # Reglas de seguridad semántica sobre una dosis bien formada. Devuelve
     # (estado, mensaje) con estado en {"verificada", "sin_verificar", "rechazada"}.
     #
@@ -346,6 +492,12 @@ def _validar_dosis_semantica(resultado: Identificacion, dosis: str) -> tuple[str
         return "rechazada", (
             "Se leyó una dosis pero no la marca ni la droga; volvé a intentar"
         )
+
+    plausible, motivo = _dosis_plausible(
+        resultado, dosis, texto_ocr, marca_ok, droga_ok
+    )
+    if not plausible:
+        return "rechazada", motivo
 
     conocidas: set[str] = set()
     if marca_ok:
