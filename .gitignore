@@ -8,6 +8,7 @@ __pycache__/
 
 NOTAS-MODULOS.md
 CONTEXTO.md
+BITACORA-*.md
 .claude/
 
 # Registro de escaneos de prueba (datos sensibles, no versionar)
