@@ -100,6 +100,9 @@ NO_SOLIDOS = {
 
 UNIDAD_RE = re.compile(r"^([\d./]+)\s*([a-zµ%][a-zµ%./\s\d]*)$")
 MILES_RE = re.compile(r"^\d{1,3}\.\d{3}$")  # "25.000 UI": punto de miles, no decimal
+# "2 g/100 ml" es una concentración; "20 g" a secas, en una crema, es el contenido
+# del pomo. El denominador es lo que los distingue.
+DENOMINADOR_RE = re.compile(r"/\s*\d*\s*m?l")
 
 
 def _numero(texto: str) -> float | None:
@@ -449,17 +452,32 @@ def _dosis_plausible(
             "medicamento, volvé a intentar"
         )
 
-    # 3. Coherencia con la forma farmacéutica impresa en el envase. Solo se aplica
-    #    al porcentaje, que es el caso inequívoco, y solo si el envase declara una
-    #    forma sólida sin ninguna mención de forma líquida o tópica: ante
-    #    ambigüedad o falta de datos no se concluye nada.
-    if unidad == "%":
-        palabras = {_norm(p).strip(".,;:()") for p in texto_ocr.split()}
-        if palabras & SOLIDOS_ORALES and not palabras & NO_SOLIDOS:
-            return False, (
-                "La dosis leída es un porcentaje pero el envase es de "
-                "comprimidos o cápsulas, volvé a intentar"
-            )
+    # 3. Coherencia con la forma farmacéutica impresa en el envase. La forma solo
+    #    se da por establecida si el texto menciona un grupo y no el otro: ante
+    #    ambigüedad o falta de datos no se concluye nada (el OCR permite inferirla
+    #    en 74 de las 94 fotos).
+    palabras = {_norm(p).strip(".,;:()") for p in texto_ocr.split()}
+    es_solido = bool(palabras & SOLIDOS_ORALES) and not palabras & NO_SOLIDOS
+    es_no_solido = bool(palabras & NO_SOLIDOS) and not palabras & SOLIDOS_ORALES
+
+    # 3a. Un comprimido o una cápsula nunca se dosifican en porcentaje.
+    if unidad == "%" and es_solido:
+        return False, (
+            "La dosis leída es un porcentaje pero el envase es de "
+            "comprimidos o cápsulas, volvé a intentar"
+        )
+
+    # 3b. Una crema o un líquido no expresan su dosis en gramos o mililitros
+    #     absolutos: ahí esa cifra es el CONTENIDO del envase ("Crema Rectal 20 g",
+    #     "Uso externo 15 g"), no la concentración del principio activo, que se
+    #     imprime en % o con denominador (mg/g, g/100 ml). Comunicar el peso del
+    #     pomo como si fuera la dosis es engañoso. Fallas reales: Antihemorroidal
+    #     "20 g" y Paldar H "15 g".
+    if unidad in ("g", "ml") and es_no_solido and not DENOMINADOR_RE.search(_norm(dosis)):
+        return False, (
+            "La cifra leída parece el contenido del envase y no la dosis, "
+            "volvé a intentar"
+        )
     return True, ""
 
 
