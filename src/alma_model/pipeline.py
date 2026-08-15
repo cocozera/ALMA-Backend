@@ -159,27 +159,42 @@ def _modelos():
         # unidades imposibles sin exigir que la dosis exacta figure.
         unidades_por_marca: dict[str, set] = defaultdict(set)
         unidades_por_droga: dict[str, set] = defaultdict(set)
+        # Qué principios activos corresponden a cada palabra de marca. Se usa al
+        # combinar varias capturas, para detectar que la marca y la droga vengan
+        # de envases distintos (ver fusionar). Se construye con TODAS las filas,
+        # también las que no registran dosis.
+        drogas_por_marca: dict[str, set] = defaultdict(set)
         with open(MASTER, encoding="utf-8") as f:
             for row in csv.DictReader(f):
+                drogas_fila = {
+                    _norm(m) for m in re.split(r"\s*\+\s*", row["principio_activo"])
+                    if m.strip()
+                }
+                palabras_marca = [
+                    p.strip("()[]{},.;:") for p in row["nombre_comercial"].split()
+                ]
+                palabras_marca = [
+                    p for p in palabras_marca if len(p) >= 3 and not p.isdigit()
+                ]
+                for palabra in palabras_marca:
+                    drogas_por_marca[_norm(palabra)] |= drogas_fila
                 if not row["dosis"]:
                     continue
                 variantes = _variantes_dosis(row["dosis"])
                 unidad, _ = _unidad_y_valores(row["dosis"])
-                for palabra in row["nombre_comercial"].split():
-                    palabra = palabra.strip("()[]{},.;:")
-                    if len(palabra) >= 3 and not palabra.isdigit():
-                        dosis_por_marca[_norm(palabra)] |= variantes
-                        if unidad:
-                            unidades_por_marca[_norm(palabra)].add(unidad)
-                for mencion in re.split(r"\s*\+\s*", row["principio_activo"]):
-                    if mencion.strip():
-                        dosis_por_droga[_norm(mencion)] |= variantes
-                        if unidad:
-                            unidades_por_droga[_norm(mencion)].add(unidad)
+                for palabra in palabras_marca:
+                    dosis_por_marca[_norm(palabra)] |= variantes
+                    if unidad:
+                        unidades_por_marca[_norm(palabra)].add(unidad)
+                for mencion in drogas_fila:
+                    dosis_por_droga[mencion] |= variantes
+                    if unidad:
+                        unidades_por_droga[mencion].add(unidad)
         _cache["dosis_por_marca"] = dict(dosis_por_marca)
         _cache["dosis_por_droga"] = dict(dosis_por_droga)
         _cache["unidades_por_marca"] = dict(unidades_por_marca)
         _cache["unidades_por_droga"] = dict(unidades_por_droga)
+        _cache["drogas_por_marca"] = dict(drogas_por_marca)
     return _cache
 
 
@@ -430,6 +445,146 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
                 resultado.advertencias.append(mensaje)
 
     return resultado
+
+
+# Fusión de varias capturas
+#
+# El análisis de umbrales situó el techo de identificación completa en 24 %: el
+# problema no es que los campos no se lean, sino que rara vez se leen los tres en
+# una misma fotografía (la marca suele ser legible de frente y la fórmula, en un
+# lateral). Combinar dos o tres tomas quedándose con la mejor lectura de cada
+# campo ataca eso sin relajar ninguna validación.
+
+def _una_sola_marca(lecturas: list[tuple[Identificacion, str]]) -> bool:
+    # ¿Las tomas aceptadas nombran una única marca? Se comparan por palabras, no
+    # por cadena: "MUPAX" y "MUPAX CREMA", o "TAFIROL" y "TAFIROL FORTE", son el
+    # mismo envase leído con distinto alcance, mientras que "ENANTYUM" y "TAFIROL"
+    # no comparten ninguna palabra y son envases diferentes.
+    marcas = [
+        {_norm(p) for p in r.marca.valor.split() if len(p) >= 3}
+        for r, _ in lecturas
+        if r.marca is not None and r.marca.valor is not None
+    ]
+    return all(a & b for a in marcas for b in marcas)
+
+
+def _marca_y_droga_coherentes(marca: str | None, droga: str | None) -> bool:
+    # ¿La marca y el principio activo corresponden al mismo medicamento?
+    #
+    # La comparación es por palabras y no por cadena completa: el envase imprime
+    # "dexketoprofeno trometamina" donde el registro dice "dexketoprofeno", y
+    # exigir igualdad exacta marcaba como incompatible una lectura correcta.
+    #
+    # Solo concluye cuando hay evidencia: si la marca no figura en el registro no
+    # se puede afirmar nada y se deja pasar, igual que en el resto del pipeline.
+    if not marca or not droga:
+        return True
+    m = _modelos()
+    registradas: set[str] = set()
+    for palabra in marca.split():
+        registradas |= m["drogas_por_marca"].get(_norm(palabra), set())
+    if not registradas:
+        return True
+    palabras_leidas = {p for p in _norm(droga).split() if len(p) >= 4}
+    palabras_registradas = {
+        p for d in registradas for p in d.split() if len(p) >= 4
+    }
+    return bool(palabras_leidas & palabras_registradas)
+
+
+def fusionar(
+    lecturas: list[tuple[Identificacion, str]],
+    umbral: float = UMBRAL_DEFAULT,
+) -> Identificacion:
+    # Combina varias capturas del mismo envase en una sola identificación.
+    # Cada elemento es (identificación, texto OCR de esa foto).
+    if not lecturas:
+        return Identificacion(alertas=["No se recibió ninguna imagen"])
+    if len(lecturas) == 1:
+        return lecturas[0][0]
+
+    fusionada = Identificacion()
+
+    # Marca y droga: la lectura aceptada de mayor confianza. Si ninguna capturó
+    # el campo, se conserva la mejor rechazada para no perder la trazabilidad.
+    for nombre in ("marca", "droga"):
+        aceptadas = [
+            getattr(r, nombre) for r, _ in lecturas
+            if getattr(r, nombre) is not None and getattr(r, nombre).valor is not None
+        ]
+        if aceptadas:
+            setattr(fusionada, nombre, max(aceptadas, key=lambda c: c.confianza))
+            continue
+        rechazadas = [getattr(r, nombre) for r, _ in lecturas if getattr(r, nombre) is not None]
+        if rechazadas:
+            setattr(fusionada, nombre, max(rechazadas, key=lambda c: c.confianza))
+            fusionada.alertas.append(
+                f"No se pudo leer la {nombre} con claridad, volvé a intentar"
+            )
+        else:
+            fusionada.alertas.append(f"No se encontró {nombre} en el texto")
+
+    # La marca y la droga pueden venir de fotos distintas, y ese es un riesgo que
+    # solo existe al fusionar: si el usuario fotografía dos envases diferentes, se
+    # arma un medicamento inexistente en el que cada dato, por separado, parece
+    # correcto. Falla detectada al probar: "TAFIROL" (paracetamol) combinado con
+    # "dexketoprofeno" de otra caja pasaba sin ninguna alerta. Ante incoherencia
+    # se descarta la combinación y se informa la captura más completa.
+    marca_val = fusionada.marca.valor if fusionada.marca else None
+    droga_val = fusionada.droga.valor if fusionada.droga else None
+    if not _una_sola_marca(lecturas) or not _marca_y_droga_coherentes(marca_val, droga_val):
+        mejor, _ = max(
+            lecturas,
+            key=lambda par: (
+                sum(
+                    c is not None and c.valor is not None
+                    for c in (par[0].marca, par[0].droga, par[0].dosis)
+                ),
+                max(
+                    (c.confianza for c in (par[0].marca, par[0].droga, par[0].dosis)
+                     if c is not None),
+                    default=0.0,
+                ),
+            ),
+        )
+        mejor.alertas.append(
+            "Las fotos parecen de envases distintos: se informa solo una de ellas"
+        )
+        return mejor
+
+    # Dosis: se elige la mejor y se REVALIDA contra la marca y la droga que
+    # quedaron. Es imprescindible: la dosis pudo haberse aceptado en su foto
+    # contra una marca distinta de la que finalmente ganó, y una dosis correcta
+    # para un medicamento es incorrecta para otro. Se revalida con el texto de la
+    # foto de la que salió, que es el que describe su forma farmacéutica.
+    candidatas = [
+        (r.dosis, texto) for r, texto in lecturas
+        if r.dosis is not None and r.dosis.valor is not None
+    ]
+    if candidatas:
+        campo, texto = max(candidatas, key=lambda c: c[0].confianza)
+        estado, mensaje = _validar_dosis_semantica(fusionada, campo.valor, texto)
+        if estado == "rechazada":
+            fusionada.dosis = Campo(None, campo.confianza, campo.texto_ocr)
+            fusionada.alertas.append(mensaje)
+        else:
+            fusionada.dosis = Campo(
+                campo.valor, campo.confianza, campo.texto_ocr,
+                verificado=(estado == "verificada"),
+            )
+            if estado == "sin_verificar":
+                fusionada.advertencias.append(mensaje)
+    else:
+        rechazadas = [r.dosis for r, _ in lecturas if r.dosis is not None]
+        if rechazadas:
+            fusionada.dosis = max(rechazadas, key=lambda c: c.confianza)
+            fusionada.alertas.append(
+                "No se pudo leer la dosis con claridad, volvé a intentar"
+            )
+        else:
+            fusionada.alertas.append("No se encontró la dosis en el texto")
+
+    return fusionada
 
 
 # Composición del mensaje hablado
