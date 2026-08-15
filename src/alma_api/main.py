@@ -82,6 +82,8 @@ class Respuesta(BaseModel):
     # Los dos últimos pueden darse a la vez (un campo leído sin verificar y otro
     # que no se pudo leer).
     confiable: bool  # True solo si no hubo alertas NI advertencias
+    nivel: str  # "completo" | "parcial" | "insuficiente": cuánto se pudo leer
+    mensaje: str  # frase lista para verbalizar (ver nota abajo)
     marca: CampoResp | None
     droga: CampoResp | None
     dosis: CampoResp | None
@@ -90,10 +92,17 @@ class Respuesta(BaseModel):
     confianza_ocr: float  # calidad de lectura del motor OCR, 0-100
     texto_ocr: str  # texto crudo completo del OCR
 
+    # `mensaje` es el camino principal para la app: ya combina los datos leídos,
+    # las salvedades y lo que falta, con las unidades expandidas para el lector de
+    # voz. Los campos estructurados quedan disponibles para componer distinto
+    # (por ejemplo, repetir solo la dosis a pedido del usuario).
+
     @classmethod
     def desde(cls, ident: Identificacion, texto: str, conf_ocr: float) -> "Respuesta":
         return cls(
             confiable=ident.confiable,
+            nivel=ident.nivel,
+            mensaje=ident.mensaje,
             marca=CampoResp.desde(ident.marca),
             droga=CampoResp.desde(ident.droga),
             dosis=CampoResp.desde(ident.dosis),

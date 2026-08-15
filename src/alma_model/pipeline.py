@@ -216,6 +216,23 @@ class Identificacion:
         return not self.alertas and not self.advertencias
 
     @property
+    def nivel(self) -> str:
+        # Cuánto se pudo leer, con independencia de la certeza: son dos ejes
+        # distintos (se puede tener los tres campos con la dosis sin verificar).
+        leidos = sum(
+            c is not None and c.valor is not None
+            for c in (self.marca, self.droga, self.dosis)
+        )
+        if leidos == 3:
+            return "completo"
+        return "parcial" if leidos else "insuficiente"
+
+    @property
+    def mensaje(self) -> str:
+        # Texto sugerido para verbalizar, compuesto con reglas fijas.
+        return _componer_mensaje(self)
+
+    @property
     def comunicable(self) -> bool:
         # Hay algo para decirle al usuario, aunque sea parcial o sin verificar.
         return any(
@@ -413,6 +430,101 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
                 resultado.advertencias.append(mensaje)
 
     return resultado
+
+
+# Composición del mensaje hablado
+#
+# El backend arma la frase, y no solo los datos, porque en esta aplicación el
+# mensaje ES el producto: no hay interfaz visual donde componer. Centralizarlo
+# tiene además una razón de seguridad: la salvedad de que una dosis no pudo
+# confirmarse viaja pegada al dato, y no como un paso adicional que el cliente
+# deba acordarse de reproducir. Los campos estructurados se siguen exponiendo
+# igual, de modo que la aplicación puede componer distinto si lo necesita.
+#
+# La composición es determinística, sin plantillas generativas: el valor de la
+# dosis se inserta tal cual quedó validado y NUNCA se reescribe. Lo único que se
+# transforma es la unidad, que se expande a su forma hablada porque un lector de
+# pantalla pronuncia "mg" como dos letras sueltas.
+
+UNIDADES_HABLADAS = {
+    "mg": ("miligramo", "miligramos"), "mcg": ("microgramo", "microgramos"),
+    "g": ("gramo", "gramos"), "ml": ("mililitro", "mililitros"),
+    "ui": ("unidad internacional", "unidades internacionales"),
+    "%": ("por ciento", "por ciento"),
+}
+
+UNIDAD_FINAL_RE = re.compile(r"^(.*?)\s*(mg|mcg|µg|ug|g|ml|ui|%)$", re.IGNORECASE)
+# "2 g/100 ml": numerador y denominador con unidades propias, se leen "por".
+DOSIS_RAZON_RE = re.compile(
+    r"^([\d.,/]+)\s*(mg|mcg|µg|ug|g|ml|ui|%)\s*/\s*([\d.,]*)\s*(mg|mcg|µg|ug|g|ml)$",
+    re.IGNORECASE,
+)
+
+
+def _hablar_unidad(numero: str, unidad: str) -> str | None:
+    formas = UNIDADES_HABLADAS.get(UNIDADES_EQUIV.get(unidad.lower(), unidad.lower()))
+    if not formas:
+        return None
+    singular, plural = formas
+    return f"{numero} {singular if numero.strip() == '1' else plural}".strip()
+
+
+def _dosis_hablada(dosis: str) -> str:
+    # "500 mg" -> "500 miligramos" · "2%" -> "2 por ciento" · "1 g" -> "1 gramo"
+    # · "2 g/100 ml" -> "2 gramos por 100 mililitros".
+    # Ante una forma que no se reconoce se devuelve intacta: es preferible que el
+    # lector pronuncie mal la unidad a alterar un número.
+    dosis = dosis.strip()
+    m = DOSIS_RAZON_RE.match(dosis)
+    if m:
+        num, uni, den, uni_den = m.groups()
+        izq = _hablar_unidad(num, uni)
+        # "5 mg/ml" no lleva número en el denominador: se lee "por mililitro".
+        der = _hablar_unidad(den, uni_den) if den else _hablar_unidad("1", uni_den)
+        if izq and der:
+            return f"{izq} por {der if den else der.removeprefix('1 ')}"
+        return dosis
+    m = UNIDAD_FINAL_RE.match(dosis)
+    if not m:
+        return dosis
+    return _hablar_unidad(*m.groups()) or dosis
+
+
+def _componer_mensaje(r: Identificacion) -> str:
+    marca = r.marca.valor if r.marca and r.marca.valor else None
+    droga = r.droga.valor if r.droga and r.droga.valor else None
+    dosis = r.dosis.valor if r.dosis and r.dosis.valor else None
+
+    if not (marca or droga or dosis):
+        return (
+            "No pude leer el envase. Probá de nuevo enfocando el frente de la caja."
+        )
+
+    # Frase principal: lo que sí se leyó, en orden de utilidad para el usuario.
+    partes = [p for p in (marca, droga) if p]
+    principal = "Es " + ", ".join(partes) if partes else "Leí"
+    if dosis:
+        principal += f" {_dosis_hablada(dosis)}"
+    frases = [principal.strip() + "."]
+
+    # Salvedades sobre lo que sí se comunica.
+    if r.dosis is not None and r.dosis.valor is not None and not r.dosis.verificado:
+        frases.append("No pude confirmar la dosis en el registro oficial.")
+
+    # Lo que falta, en una sola frase y con una acción concreta.
+    faltan = [
+        nombre
+        for nombre, campo in (("la marca", r.marca), ("el principio activo", r.droga),
+                              ("la dosis", r.dosis))
+        if campo is None or campo.valor is None
+    ]
+    if faltan:
+        if len(faltan) == 1:
+            enumerado = faltan[0]
+        else:
+            enumerado = ", ".join(faltan[:-1]) + " ni " + faltan[-1]
+        frases.append(f"No pude leer {enumerado}. Probá otra foto más cerca.")
+    return " ".join(frases)
 
 
 def _dosis_plausible(
