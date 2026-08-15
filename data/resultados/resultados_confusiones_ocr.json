@@ -1,0 +1,283 @@
+{
+  "n_fotos": 94,
+  "palabras_sin_error": 210,
+  "palabras_con_error": 43,
+  "sustituciones": {
+    "i->l": 6,
+    "t->l": 3,
+    "a->o": 2,
+    "a->e": 2,
+    "l->o": 2,
+    "o->c": 1,
+    "f->e": 1,
+    "g->s": 1,
+    "t->j": 1,
+    "t->i": 1,
+    "r->p": 1,
+    "b->e": 1,
+    "f->z": 1,
+    "n->r": 1,
+    "b->q": 1,
+    "l->i": 1,
+    "x->r": 1,
+    "o->q": 1,
+    "e->v": 1,
+    "b->h": 1,
+    "e->o": 1
+  },
+  "inserciones": {
+    "i": 8,
+    "a": 8,
+    "s": 6,
+    "o": 6,
+    "-": 5,
+    "t": 5,
+    "p": 4,
+    "l": 3,
+    "'": 3,
+    "e": 2,
+    "c": 2,
+    "n": 2,
+    "g": 2,
+    "z": 2,
+    "r": 2,
+    "?": 1,
+    "b": 1,
+    "7": 1,
+    "v": 1,
+    "d": 1
+  },
+  "perdidas": {
+    "t": 3,
+    "e": 2,
+    "a": 2,
+    ".": 2,
+    "i": 2,
+    "b": 1,
+    "-": 1,
+    "m": 1,
+    "l": 1,
+    "r": 1,
+    "c": 1,
+    "v": 1
+  },
+  "sustituciones_letra_digito": 0,
+  "sustituciones_letra_letra": 31,
+  "pares": [
+    {
+      "esperada": "mupax",
+      "leida": "mupaxs",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "corticas",
+      "leida": "corticass",
+      "semejanza": 0.94
+    },
+    {
+      "esperada": "reliveran",
+      "leida": "reliveran?",
+      "semejanza": 0.95
+    },
+    {
+      "esperada": "flurbiprofeno",
+      "leida": "flurbiprceeno",
+      "semejanza": 0.85
+    },
+    {
+      "esperada": "geniol",
+      "leida": "seniol",
+      "semejanza": 0.83
+    },
+    {
+      "esperada": "oravil",
+      "leida": "oravilecb",
+      "semejanza": 0.8
+    },
+    {
+      "esperada": "pausafren",
+      "leida": "pausafren-t",
+      "semejanza": 0.9
+    },
+    {
+      "esperada": "beta-alanina",
+      "leida": "alanina",
+      "semejanza": 0.74
+    },
+    {
+      "esperada": "antipirina",
+      "leida": "ontipirina",
+      "semejanza": 0.9
+    },
+    {
+      "esperada": "forte",
+      "leida": "tforte",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "tafirol",
+      "leida": "jafirol",
+      "semejanza": 0.86
+    },
+    {
+      "esperada": "acetilcisteina",
+      "leida": "n-acetilcisteina",
+      "semejanza": 0.93
+    },
+    {
+      "esperada": "loratadina",
+      "leida": "loraiadina",
+      "semejanza": 0.9
+    },
+    {
+      "esperada": "fenilefrina",
+      "leida": "fenilefpina",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "betametasona",
+      "leida": "eetametasonai7-valepato",
+      "semejanza": 0.63
+    },
+    {
+      "esperada": "betametasona",
+      "leida": "betasone",
+      "semejanza": 0.7
+    },
+    {
+      "esperada": "fenilefrina",
+      "leida": "zeriefrina",
+      "semejanza": 0.76
+    },
+    {
+      "esperada": "bilip",
+      "leida": "qiiip",
+      "semejanza": 0.6
+    },
+    {
+      "esperada": "rosuvastatina",
+      "leida": "rosuvastatlna",
+      "semejanza": 0.92
+    },
+    {
+      "esperada": "diclofenac",
+      "leida": "diclofenagipotasico",
+      "semejanza": 0.69
+    },
+    {
+      "esperada": "diclofenac",
+      "leida": "diclofenagipotasico",
+      "semejanza": 0.69
+    },
+    {
+      "esperada": "d.b.i",
+      "leida": "db.i'ap",
+      "semejanza": 0.67
+    },
+    {
+      "esperada": "clorfeniramina",
+      "leida": "clorfenamina",
+      "semejanza": 0.92
+    },
+    {
+      "esperada": "fenilefrina",
+      "leida": "fenllefrina",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "sodico",
+      "leida": "sodio",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "ciprofloxacina",
+      "leida": "ciprofloracina",
+      "semejanza": 0.93
+    },
+    {
+      "esperada": "dexametasona",
+      "leida": "dexametosona",
+      "semejanza": 0.92
+    },
+    {
+      "esperada": "forte",
+      "leida": "fortes",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "gotabiotic",
+      "leida": "gotabiqtic",
+      "semejanza": 0.9
+    },
+    {
+      "esperada": "mupax",
+      "leida": "mupaxs",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "nebivolol",
+      "leida": "nvhivolol",
+      "semejanza": 0.78
+    },
+    {
+      "esperada": "neumoterol",
+      "leida": "neumoterol'",
+      "semejanza": 0.95
+    },
+    {
+      "esperada": "budesonida",
+      "leida": "budesonide",
+      "semejanza": 0.9
+    },
+    {
+      "esperada": "indapamida",
+      "leida": "indapamlda",
+      "semejanza": 0.9
+    },
+    {
+      "esperada": "paxon",
+      "leida": "paxon'",
+      "semejanza": 0.91
+    },
+    {
+      "esperada": "nebu",
+      "leida": "nebulizar",
+      "semejanza": 0.62
+    },
+    {
+      "esperada": "nebu",
+      "leida": "nebulizar",
+      "semejanza": 0.62
+    },
+    {
+      "esperada": "vit.b12",
+      "leida": "b12",
+      "semejanza": 0.6
+    },
+    {
+      "esperada": "montpellier",
+      "leida": "monlpolller",
+      "semejanza": 0.73
+    },
+    {
+      "esperada": "levotiroxina",
+      "leida": "ovollroxina",
+      "semejanza": 0.7
+    },
+    {
+      "esperada": "levotiroxina",
+      "leida": "ovollroxina",
+      "semejanza": 0.7
+    },
+    {
+      "esperada": "acetilcisteina",
+      "leida": "n-acetilcisteina",
+      "semejanza": 0.93
+    },
+    {
+      "esperada": "amoxicilina",
+      "leida": "amoxicilina-acido",
+      "semejanza": 0.79
+    }
+  ]
+}
