@@ -31,9 +31,9 @@ PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
   con token válido, guarda el resultado en el historial del usuario.
 - `POST /auth/registro`, `POST /auth/login` — cuentas de usuario (token JWT).
   El registro pide email, contraseña, nombre y apellido.
-- `GET/PUT /usuario/preferencias`, `GET/DELETE /usuario/escaneos`,
-  `GET/POST/DELETE /usuario/guardados`, `DELETE /usuario/cuenta` — datos del
-  usuario autenticado.
+- `GET/DELETE /usuario/escaneos`, `GET/POST/DELETE /usuario/guardados`,
+  `GET /usuario/perfil`, `DELETE /usuario/cuenta` — datos del usuario
+  autenticado.
 - Documentación interactiva en `http://localhost:8000/docs`.
 
 ## Base de datos

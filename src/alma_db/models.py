@@ -1,7 +1,7 @@
 # Modelos ORM de la base de datos de ALMA (PostgreSQL).
 #
-# Datos de usuario únicamente: usuarios, preferencias, escaneos, escaneo_campos
-# y guardados. El catálogo oficial de medicamentos (Vademécum Nacional + PAMI)
+# Datos de usuario únicamente: usuarios, escaneos, escaneo_campos y guardados.
+# El catálogo oficial de medicamentos (Vademécum Nacional + PAMI)
 # NO vive acá: sigue siendo un CSV leído en memoria por el pipeline de
 # identificación (src/alma_model/pipeline.py), sin pasar por la base. Decisión
 # de Ramiro: mantener una única fuente de verdad para el catálogo y evitar la
@@ -24,7 +24,6 @@ from sqlalchemy import (
     Index,
     SmallInteger,
     String,
-    Text,
     UniqueConstraint,
     func,
 )
@@ -59,9 +58,6 @@ class Usuario(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    preferencias: Mapped["Preferencias"] = relationship(
-        back_populates="usuario", uselist=False, cascade="all, delete-orphan"
-    )
     escaneos: Mapped[list["Escaneo"]] = relationship(
         back_populates="usuario", cascade="all, delete-orphan"
     )
@@ -72,22 +68,6 @@ class Usuario(Base):
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="ck_usuario_email_minuscula"),
     )
-
-
-class Preferencias(Base):
-    # Ajustes de accesibilidad del usuario (voz, texto). Relación 1:1, así que la
-    # clave primaria es directamente el usuario: no hace falta un id propio.
-
-    __tablename__ = "preferencias"
-
-    usuario_id: Mapped[int] = mapped_column(
-        ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True
-    )
-    velocidad_voz: Mapped[float] = mapped_column(Float, default=1.0)
-    idioma: Mapped[str] = mapped_column(String(10), default="es-AR")
-    tamano_texto: Mapped[str] = mapped_column(String(20), default="normal")
-
-    usuario: Mapped["Usuario"] = relationship(back_populates="preferencias")
 
 
 class Escaneo(Base):
@@ -171,8 +151,6 @@ class Guardado(Base):
     marca: Mapped[str | None] = mapped_column(String(200), nullable=True)
     droga: Mapped[str | None] = mapped_column(String(200), nullable=True)
     dosis: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    alias: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    notas: Mapped[str | None] = mapped_column(Text, nullable=True)
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

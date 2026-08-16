@@ -1,4 +1,4 @@
-# Endpoints del usuario autenticado: perfil, preferencias, escaneos y guardados.
+# Endpoints del usuario autenticado: perfil, escaneos y guardados.
 
 from __future__ import annotations
 
@@ -25,33 +25,11 @@ def borrar_cuenta(
     db: Session = Depends(get_db),
 ):
     # Derecho de supresión (Ley 25.326). El borrado en cascada está definido en
-    # la propia base (ON DELETE CASCADE) y no solo en el ORM: preferencias,
-    # escaneos, campos y guardados se van con el usuario aunque el borrado se
-    # ejecute por fuera de la aplicación.
+    # la propia base (ON DELETE CASCADE) y no solo en el ORM: escaneos, campos y
+    # guardados se van con el usuario aunque el borrado se ejecute por fuera de
+    # la aplicación.
     db.delete(usuario)
     db.commit()
-
-
-# --- Preferencias de accesibilidad ---
-
-@router.get("/preferencias", response_model=schemas.PreferenciasResp)
-def obtener_preferencias(usuario: models.Usuario = Depends(usuario_actual)):
-    return usuario.preferencias
-
-
-@router.put("/preferencias", response_model=schemas.PreferenciasResp)
-def actualizar_preferencias(
-    datos: schemas.PreferenciasReq,
-    usuario: models.Usuario = Depends(usuario_actual),
-    db: Session = Depends(get_db),
-):
-    prefs = usuario.preferencias
-    prefs.velocidad_voz = datos.velocidad_voz
-    prefs.idioma = datos.idioma
-    prefs.tamano_texto = datos.tamano_texto
-    db.commit()
-    db.refresh(prefs)
-    return prefs
 
 
 # --- Historial de escaneos ---

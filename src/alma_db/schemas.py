@@ -52,16 +52,6 @@ class UsuarioResp(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class PreferenciasReq(BaseModel):
-    velocidad_voz: float = Field(1.0, ge=0.5, le=2.0)
-    idioma: str = Field("es-AR", max_length=10)
-    tamano_texto: str = Field("normal", max_length=20)
-
-
-class PreferenciasResp(PreferenciasReq):
-    model_config = {"from_attributes": True}
-
-
 # --- Historial de escaneos ---
 
 class EscaneoCampoResp(BaseModel):
@@ -108,8 +98,6 @@ class GuardadoReq(BaseModel):
     marca: str | None = Field(None, max_length=200)
     droga: str | None = Field(None, max_length=200)
     dosis: str | None = Field(None, max_length=100)
-    alias: str | None = Field(None, max_length=120)
-    notas: str | None = None
 
 
 class GuardadoResp(GuardadoReq):

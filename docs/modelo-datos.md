@@ -26,11 +26,21 @@ identificado (marca, droga, dosis) sin clave foránea a un catálogo relacional.
 La base, entonces, guarda **solo datos de usuario**: los genera la aplicación
 durante el uso y el usuario puede borrarlos.
 
+## Qué queda para más adelante: las preferencias de accesibilidad
+
+Los ajustes de voz y de texto (velocidad del TTS, idioma, tamaño de letra) **no
+se persisten todavía**. Se postergaron a una iteración futura: mientras tanto la
+aplicación puede sostenerlos en su propio almacenamiento local, que además evita
+un viaje al servidor para leerlos en cada arranque. La contrapartida es que no
+acompañan al usuario si cambia de dispositivo o reinstala.
+
+La migración que las quitó conserva su `downgrade()`, de modo que reponerlas
+sea directo cuando se decida hacerlo.
+
 ## Diagrama entidad-relación
 
 ```mermaid
 erDiagram
-    USUARIOS ||--|| PREFERENCIAS : "configura"
     USUARIOS ||--o{ ESCANEOS : "realiza"
     USUARIOS ||--o{ GUARDADOS : "guarda"
     ESCANEOS ||--o{ ESCANEO_CAMPOS : "se descompone en"
@@ -42,12 +52,6 @@ erDiagram
         string nombre
         string apellido
         timestamptz creado_en
-    }
-    PREFERENCIAS {
-        int usuario_id PK,FK
-        float velocidad_voz
-        string idioma
-        string tamano_texto
     }
     ESCANEOS {
         int id PK
@@ -71,8 +75,6 @@ erDiagram
         string marca
         string droga
         string dosis
-        string alias
-        string notas
         timestamptz creado_en
     }
 ```
@@ -106,9 +108,9 @@ campo booleano `escaneo_campos.verificado`.
 ### Restricciones que la base garantiza por sí misma
 
 - **`ON DELETE CASCADE`** en todas las referencias al usuario. El borrado de una
-  cuenta arrastra preferencias, escaneos, campos y guardados aunque se ejecute
-  con SQL directo, sin depender de que la aplicación lo recuerde. Es el
-  respaldo técnico del derecho de supresión (Ley 25.326).
+  cuenta arrastra escaneos, campos y guardados aunque se ejecute con SQL
+  directo, sin depender de que la aplicación lo recuerde. Es el respaldo
+  técnico del derecho de supresión (Ley 25.326).
 - **Unicidad de guardados** por `(usuario_id, marca, droga, dosis)`, declarada
   `NULLS NOT DISTINCT`: sin esa cláusula, dos guardados sin dosis no chocarían
   entre sí y el mismo medicamento se podría guardar tantas veces como se toque

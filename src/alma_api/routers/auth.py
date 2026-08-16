@@ -23,7 +23,6 @@ def registro(datos: schemas.RegistroReq, db: Session = Depends(get_db)):
         password_hash=hash_password(datos.password),
         nombre=datos.nombre,
         apellido=datos.apellido,
-        preferencias=models.Preferencias(),  # preferencias por defecto
     )
     db.add(usuario)
     db.commit()
