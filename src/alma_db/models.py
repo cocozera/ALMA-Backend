@@ -1,12 +1,11 @@
 # Modelos ORM de la base de datos de ALMA (PostgreSQL).
 #
-# El esquema tiene dos mitades con reglas distintas:
-#
-#   * CATÁLOGO (medicamentos): el registro oficial derivado del Vademécum
-#     Nacional y de PAMI. Se carga por lote y crece mes a mes; nunca se borra ni
-#     se edita desde la aplicación.
-#   * DATOS DE USUARIO (usuarios, preferencias, escaneos, escaneo_campos,
-#     guardados): los genera la app y son borrables por el usuario.
+# Datos de usuario únicamente: usuarios, preferencias, escaneos, escaneo_campos
+# y guardados. El catálogo oficial de medicamentos (Vademécum Nacional + PAMI)
+# NO vive acá: sigue siendo un CSV leído en memoria por el pipeline de
+# identificación (src/alma_model/pipeline.py), sin pasar por la base. Decisión
+# de Ramiro: mantener una única fuente de verdad para el catálogo y evitar la
+# complejidad de sincronizar dos copias del mismo dato.
 #
 # PRIVACIDAD (Ley 25.326, dato de salud sensible): no existe ninguna columna
 # para la imagen ni para el texto OCR crudo. Es una decisión estructural, no una
@@ -23,7 +22,6 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
-    Integer,
     SmallInteger,
     String,
     Text,
@@ -37,8 +35,7 @@ from alma_db.database import Base
 # Los conjuntos cerrados se modelan con CHECK sobre texto en vez de con tipos
 # ENUM nativos. Un ENUM de PostgreSQL es más estricto, pero agregar un valor
 # exige ALTER TYPE y el autogenerate de Alembic no detecta bien esos cambios;
-# con CHECK, sumar un campo nuevo (por ejemplo el laboratorio) es una migración
-# trivial y visible en el diff.
+# con CHECK, sumar un valor nuevo es una migración trivial y visible en el diff.
 TIPOS_CAMPO = ("marca", "droga", "dosis")
 NIVELES = ("completo", "parcial", "insuficiente")
 
@@ -46,45 +43,6 @@ NIVELES = ("completo", "parcial", "insuficiente")
 def _en(columna: str, valores: tuple[str, ...]) -> str:
     return f"{columna} IN (" + ", ".join(f"'{v}'" for v in valores) + ")"
 
-
-# --- Catálogo oficial de medicamentos ---
-
-class Medicamento(Base):
-    # Registro oficial (Vademécum Nacional 2018 + PAMI). Tabla de referencia:
-    # de solo lectura para la aplicación, poblada por alma_db.cargar_maestro.
-
-    __tablename__ = "medicamentos"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    nombre_comercial: Mapped[str] = mapped_column(String(120))
-    principio_activo: Mapped[str] = mapped_column(String(200))
-    # Nula cuando el registro no informa concentración (1.741 de 5.946 filas).
-    dosis: Mapped[str | None] = mapped_column(String(60), nullable=True)
-    forma: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    presentacion: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    laboratorio: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    # Qué fuentes aportaron la fila ("pami_afiliados|pami_farmacias").
-    fuentes: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    actualizado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    __table_args__ = (
-        # Clave natural del catálogo, verificada sobre el maestro actual: las
-        # 5.946 filas son únicas por esta terna. Es lo que permite que la carga
-        # mensual sea idempotente (upsert por clave en vez de recrear la tabla).
-        # NULLS NOT DISTINCT (PostgreSQL 15+) hace que dos filas con la misma
-        # marca y droga y dosis nula cuenten como duplicadas; sin eso, el UNIQUE
-        # no controlaría nada en las 1.741 filas sin dosis.
-        UniqueConstraint(
-            "nombre_comercial", "principio_activo", "dosis",
-            name="uq_medicamento_natural",
-            postgresql_nulls_not_distinct=True,
-        ),
-    )
-
-
-# --- Datos de usuario ---
 
 class Usuario(Base):
     __tablename__ = "usuarios"
@@ -154,17 +112,8 @@ class Escaneo(Base):
     confiable: Mapped[bool] = mapped_column(default=False)
     # Cuántas fotos se fusionaron para producir este resultado (multi-captura).
     cantidad_imagenes: Mapped[int] = mapped_column(SmallInteger, default=1)
-    # Vínculo con el catálogo cuando el resultado se pudo resolver a una fila
-    # concreta. NULLABLE a propósito: hay medicamentos correctamente leídos que
-    # no están en el registro (14 de 94 marcas del conjunto de evaluación), y
-    # exigir la referencia dejaría fuera justamente esos casos. Los valores de
-    # texto se guardan siempre en escaneo_campos, con o sin vínculo.
-    medicamento_id: Mapped[int | None] = mapped_column(
-        ForeignKey("medicamentos.id", ondelete="SET NULL"), nullable=True
-    )
 
     usuario: Mapped["Usuario"] = relationship(back_populates="escaneos")
-    medicamento: Mapped["Medicamento | None"] = relationship()
     campos: Mapped[list["EscaneoCampo"]] = relationship(
         back_populates="escaneo", cascade="all, delete-orphan", lazy="selectin"
     )
@@ -193,7 +142,8 @@ class EscaneoCampo(Base):
     confianza: Mapped[float] = mapped_column(Float)
     # ¿Se pudo contrastar contra el registro oficial? La marca y la droga lo
     # están siempre por construcción (el clasificador solo emite palabras del
-    # maestro); la dosis puede quedar en False.
+    # maestro); la dosis puede quedar en False. La verificación se hace contra
+    # el CSV en memoria durante la identificación, no contra la base.
     verificado: Mapped[bool] = mapped_column(default=True)
 
     escaneo: Mapped["Escaneo"] = relationship(back_populates="campos")
@@ -209,17 +159,14 @@ class EscaneoCampo(Base):
 
 class Guardado(Base):
     # Medicamento que el usuario guarda para acceso rápido ("mis medicamentos").
-    # Conserva el texto además del vínculo al catálogo: es lo que el usuario
-    # eligió guardar y debe seguir siendo legible aunque el registro cambie.
+    # Guarda el texto tal como se identificó o se ingresó a mano; no hay vínculo
+    # a un catálogo relacional (ver nota de cabecera).
 
     __tablename__ = "guardados"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(
         ForeignKey("usuarios.id", ondelete="CASCADE"), index=True
-    )
-    medicamento_id: Mapped[int | None] = mapped_column(
-        ForeignKey("medicamentos.id", ondelete="SET NULL"), nullable=True
     )
     marca: Mapped[str | None] = mapped_column(String(200), nullable=True)
     droga: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -231,7 +178,6 @@ class Guardado(Base):
     )
 
     usuario: Mapped["Usuario"] = relationship(back_populates="guardados")
-    medicamento: Mapped["Medicamento | None"] = relationship()
 
     __table_args__ = (
         # Sin esto el mismo medicamento se puede guardar tantas veces como se
@@ -249,22 +195,8 @@ class Guardado(Base):
     )
 
 
-# Índices declarados fuera de las clases: dentro de __table_args__ los atributos
-# todavía no son expresiones SQL utilizables (ni para funciones ni para ordenar).
-
-# Búsquedas del catálogo sin distinguir mayúsculas: el pipeline devuelve la marca
-# en mayúsculas ("IBUPIRAC") y la droga en minúsculas ("ibuprofeno"), mientras que
-# el maestro las guarda como vienen del registro.
-Index("ix_medicamentos_marca_lower", func.lower(Medicamento.nombre_comercial))
-Index("ix_medicamentos_droga_lower", func.lower(Medicamento.principio_activo))
-
-# El registro guarda la marca con la presentación pegada ("IBUPIRAC 600 MG") y el
-# pipeline devuelve el núcleo ("IBUPIRAC"), así que la búsqueda que más se usa es
-# por la primera palabra (ver alma_db.escaneos.resolver_medicamento).
-Index(
-    "ix_medicamentos_marca_nucleo",
-    func.split_part(func.lower(Medicamento.nombre_comercial), " ", 1),
-)
+# Índice declarado fuera de la clase: dentro de __table_args__ los atributos
+# todavía no son expresiones SQL utilizables (ni para ordenar).
 
 # La consulta dominante del historial: "lo mío, del más reciente al más viejo".
 Index("ix_escaneos_usuario_fecha", Escaneo.usuario_id, Escaneo.fecha.desc())

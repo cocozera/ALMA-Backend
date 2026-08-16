@@ -34,18 +34,18 @@ PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
 - `GET/PUT /usuario/preferencias`, `GET/DELETE /usuario/escaneos`,
   `GET/POST/DELETE /usuario/guardados`, `DELETE /usuario/cuenta` — datos del
   usuario autenticado.
-- `GET /medicamentos?texto=...`, `GET /medicamentos/{id}` — consulta del catálogo
-  oficial (público, de solo lectura).
 - Documentación interactiva en `http://localhost:8000/docs`.
 
 ## Base de datos
 
-PostgreSQL 16, en desarrollo y en producción. El esquema se versiona con Alembic
-y el catálogo oficial de medicamentos vive en la misma base. El diseño completo
-está en [`docs/modelo-datos.md`](docs/modelo-datos.md).
+PostgreSQL 16, en desarrollo y en producción, con el esquema versionado con
+Alembic. Guarda **solo datos de usuario**: el catálogo de medicamentos no es una
+tabla, sigue siendo el CSV maestro que el pipeline lee en memoria. El diseño
+completo y el porqué de esa separación están en
+[`docs/modelo-datos.md`](docs/modelo-datos.md).
 
-Con Docker no hay nada que hacer: el contenedor aplica las migraciones y carga el
-catálogo al arrancar. Para trabajar en local:
+Con Docker no hay nada que hacer: el contenedor aplica las migraciones al
+arrancar. Para trabajar en local:
 
 ```bash
 brew install postgresql@16 && brew services start postgresql@16
@@ -54,8 +54,7 @@ createdb alma && psql -d postgres -c "CREATE ROLE alma LOGIN PASSWORD 'alma'"
 
 ```bash
 export DATABASE_URL="postgresql+psycopg2://alma:alma@localhost:5432/alma"
-alembic upgrade head              # crea o actualiza el esquema
-python -m alma_db.cargar_maestro  # carga el catálogo (idempotente)
+alembic upgrade head   # crea o actualiza el esquema
 ```
 
 Tras editar los modelos de `src/alma_db/models.py`:

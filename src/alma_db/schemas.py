@@ -79,9 +79,6 @@ class EscaneoResp(BaseModel):
     nivel: str  # completo | parcial | insuficiente
     confiable: bool
     cantidad_imagenes: int
-    # Vínculo con el catálogo oficial; null si el medicamento no está registrado
-    # o si la lectura no alcanzó para identificar una única fila.
-    medicamento_id: int | None
     # Accesos directos: el detalle completo está en "campos", pero la vista de
     # historial solo necesita estos tres valores.
     marca: str | None
@@ -98,7 +95,6 @@ class EscaneoResp(BaseModel):
             nivel=escaneo.nivel,
             confiable=escaneo.confiable,
             cantidad_imagenes=escaneo.cantidad_imagenes,
-            medicamento_id=escaneo.medicamento_id,
             marca=por_tipo.get("marca"),
             droga=por_tipo.get("droga"),
             dosis=por_tipo.get("dosis"),
@@ -118,21 +114,6 @@ class GuardadoReq(BaseModel):
 
 class GuardadoResp(GuardadoReq):
     id: int
-    medicamento_id: int | None
     creado_en: datetime
-
-    model_config = {"from_attributes": True}
-
-
-# --- Catálogo oficial ---
-
-class MedicamentoResp(BaseModel):
-    id: int
-    nombre_comercial: str
-    principio_activo: str
-    dosis: str | None
-    forma: str | None
-    presentacion: str | None
-    laboratorio: str | None
 
     model_config = {"from_attributes": True}

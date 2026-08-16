@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from alma_api.dependencias import usuario_actual
 from alma_db import models, schemas
 from alma_db.database import get_db
-from alma_db.escaneos import resolver_medicamento
 
 router = APIRouter(prefix="/usuario", tags=["usuario"])
 
@@ -120,11 +119,7 @@ def crear_guardado(
             status_code=400, detail="Hay que indicar al menos la marca o la droga"
         )
 
-    guardado = models.Guardado(
-        usuario_id=usuario.id,
-        medicamento_id=resolver_medicamento(db, datos.marca, datos.droga, datos.dosis),
-        **datos.model_dump(),
-    )
+    guardado = models.Guardado(usuario_id=usuario.id, **datos.model_dump())
     db.add(guardado)
     try:
         db.commit()

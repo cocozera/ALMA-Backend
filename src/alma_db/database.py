@@ -7,13 +7,10 @@
 
 from __future__ import annotations
 
-import logging
 import os
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
-
-log = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql+psycopg2://alma:alma@localhost:5432/alma"
@@ -59,13 +56,4 @@ def verificar_esquema() -> None:
         raise RuntimeError(
             f"Faltan tablas en la base ({', '.join(sorted(faltantes))}). "
             "Ejecutar: alembic upgrade head"
-        )
-    with engine.connect() as con:
-        total = con.execute(text("SELECT count(*) FROM medicamentos")).scalar_one()
-    if total == 0:
-        # No es fatal: la API identifica igual (el pipeline lee el CSV maestro),
-        # pero los escaneos no van a poder vincularse al catálogo.
-        log.warning(
-            "La tabla 'medicamentos' está vacía. Cargar el catálogo con: "
-            "python -m alma_db.cargar_maestro"
         )

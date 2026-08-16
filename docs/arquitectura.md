@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph Servidor["🖥️ Backend (contenedor Docker)"]
-        api["API FastAPI<br/>/identificar · /auth · /usuario · /medicamentos"]
+        api["API FastAPI<br/>/identificar · /auth · /usuario"]
         subgraph Pipeline["Pipeline de identificación"]
             prep["Preprocesamiento<br/>OpenCV"]
             ocr["OCR<br/>EasyOCR (español)"]
@@ -23,33 +23,30 @@ flowchart TB
             clf["Clasificador de léxico<br/>corrige palabras dañadas"]
             val["Reglas de validación<br/>+ umbrales de confianza"]
         end
-        csv[("CSV maestro<br/>ANMAT + PAMI<br/>5.946 medicamentos<br/>(leído en memoria)")]
-        carga["alma_db.cargar_maestro<br/>(carga incremental, idempotente)"]
-        subgraph Postgres["PostgreSQL"]
-            catalogo[("medicamentos<br/>catálogo oficial<br/>(solo lectura para la app)")]
-            userdb[("usuarios · preferencias<br/>escaneos · escaneo_campos<br/>guardados<br/>(sin imágenes ni OCR)")]
-        end
+        csv[("Dataset maestro (CSV)<br/>Vademécum + PAMI<br/>5.946 medicamentos<br/>(leído en memoria)")]
     end
+
+    userdb[("PostgreSQL<br/>usuarios · preferencias<br/>escaneos · escaneo_campos<br/>guardados<br/>(sin imágenes ni OCR)")]
 
     cam -->|"foto (HTTP)"| api
     api --> prep --> ocr --> crf --> clf --> val
     csv -.->|"léxico + validación de dosis"| clf
     csv -.-> val
-    csv -->|"carga por lote,<br/>mes a mes"| carga --> catalogo
     val -->|"JSON: marca, droga, dosis,<br/>confianzas y alertas"| api
     api <-->|"resultado estructurado<br/>si hay sesión"| userdb
-    userdb -.->|"medicamento_id<br/>(vínculo opcional)"| catalogo
     api -->|"respuesta (HTTP)"| tts
 ```
 
-El pipeline de identificación **sigue leyendo el CSV maestro en memoria**, sin
-cambios: es la ruta caliente (cada foto) y no conviene acoplarla a la base. El
-catálogo en PostgreSQL es una copia con integridad referencial, poblada por
-lote desde el mismo CSV, que permite vincular cada escaneo o guardado a una
-fila concreta del registro oficial (`medicamento_id`).
+Los dos almacenes tienen roles separados y no se mezclan:
 
-Nota de privacidad: la base de datos de usuario **no almacena las imágenes ni el
-texto crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
+- El **dataset maestro** es un CSV que el pipeline carga en memoria. Es la única
+  fuente de verdad del catálogo y se consulta en la ruta caliente de cada
+  identificación (decenas de búsquedas por foto), por lo que no pasa por la base.
+- **PostgreSQL** guarda solo lo transaccional: cuentas, preferencias, historial
+  de escaneos y medicamentos guardados.
+
+Nota de privacidad: la base de datos **no almacena las imágenes ni el texto
+crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
 resultado estructurado mínimo. La imagen se procesa en memoria y se descarta.
 
 ## Flujo de datos y decisión
@@ -84,7 +81,7 @@ flowchart TB
 
 ## Roles del dataset maestro
 
-El dataset maestro (unificación de Vademécum Nacional + PAMI) cumple **cuatro
+El dataset maestro (unificación de Vademécum Nacional + PAMI) cumple **tres
 funciones** en la arquitectura, lo que refuerza la trazabilidad con el registro
 oficial de medicamentos:
 
@@ -94,26 +91,21 @@ oficial de medicamentos:
    el clasificador puede emitir (no puede inventar un medicamento inexistente).
 3. **Validación**: la dosis leída debe existir en el registro para el medicamento
    identificado; en caso contrario, se rechaza.
-4. **Catálogo relacional**: se carga también en PostgreSQL (`alma_db.cargar_maestro`),
-   como tabla `medicamentos` de solo lectura. Es lo que permite vincular cada
-   escaneo o guardado a una fila concreta del registro, con integridad
-   referencial, y consultarlo desde `GET /medicamentos`.
 
-Los tres primeros roles usan el CSV en memoria (ruta caliente, sin acoplar el
-pipeline a la base); el cuarto es exclusivo de la capa de persistencia.
+Las tres se resuelven contra el CSV cargado en memoria. El catálogo no se
+replica en PostgreSQL: mantener dos copias del mismo dato obligaría a
+sincronizarlas, y las consultas de la ruta caliente no toleran el costo de ir a
+la base por cada palabra candidata.
 
 ## Modelo de datos (PostgreSQL)
 
 El esquema completo, con su diagrama entidad-relación y la justificación de cada
 decisión, está en **[modelo-datos.md](modelo-datos.md)**. En resumen:
 
-- Seis tablas: `medicamentos` (catálogo oficial), `usuarios`, `preferencias`,
+- Cinco tablas, todas de datos de usuario: `usuarios`, `preferencias`,
   `escaneos`, `escaneo_campos` y `guardados`.
-- El **catálogo de medicamentos** vive en la misma base, como tabla de
-  referencia de solo lectura para la aplicación, y se carga de forma incremental
-  con `alma_db.cargar_maestro`. El pipeline de identificación sigue leyendo el
-  maestro en memoria: la tabla aporta integridad referencial y consultas, no
-  reemplaza esa carga.
+- El **catálogo de medicamentos no está en la base**: sigue siendo el CSV maestro
+  leído en memoria por el pipeline (ver la sección anterior).
 - El resultado de cada identificación se descompone en una fila por campo
   (`escaneo_campos`), conservando la confianza y la verificación contra el
   registro oficial de cada uno.
