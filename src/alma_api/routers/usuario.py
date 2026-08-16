@@ -1,14 +1,16 @@
-# Endpoints del usuario autenticado: perfil, preferencias, historial y guardados.
+# Endpoints del usuario autenticado: perfil, preferencias, escaneos y guardados.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from alma_api.dependencias import usuario_actual
 from alma_db import models, schemas
 from alma_db.database import get_db
+from alma_db.escaneos import resolver_medicamento
 
 router = APIRouter(prefix="/usuario", tags=["usuario"])
 
@@ -16,6 +18,19 @@ router = APIRouter(prefix="/usuario", tags=["usuario"])
 @router.get("/perfil", response_model=schemas.UsuarioResp, summary="Datos de la cuenta")
 def perfil(usuario: models.Usuario = Depends(usuario_actual)):
     return usuario
+
+
+@router.delete("/cuenta", status_code=204, summary="Borrar la cuenta y todos sus datos")
+def borrar_cuenta(
+    usuario: models.Usuario = Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    # Derecho de supresión (Ley 25.326). El borrado en cascada está definido en
+    # la propia base (ON DELETE CASCADE) y no solo en el ORM: preferencias,
+    # escaneos, campos y guardados se van con el usuario aunque el borrado se
+    # ejecute por fuera de la aplicación.
+    db.delete(usuario)
+    db.commit()
 
 
 # --- Preferencias de accesibilidad ---
@@ -40,32 +55,43 @@ def actualizar_preferencias(
     return prefs
 
 
-# --- Historial de identificaciones ---
+# --- Historial de escaneos ---
 
-@router.get("/historial", response_model=list[schemas.HistorialResp])
-def obtener_historial(
+@router.get("/escaneos", response_model=list[schemas.EscaneoResp],
+            summary="Historial de identificaciones")
+def listar_escaneos(
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(get_db),
-    limite: int = 50,
+    limite: int = Query(50, ge=1, le=200),
 ):
-    return db.scalars(
-        select(models.Historial)
-        .where(models.Historial.usuario_id == usuario.id)
-        .order_by(models.Historial.fecha.desc())
-        .limit(min(limite, 200))
+    escaneos = db.scalars(
+        select(models.Escaneo)
+        .where(models.Escaneo.usuario_id == usuario.id)
+        .order_by(models.Escaneo.fecha.desc())
+        .limit(limite)
     ).all()
+    return [schemas.EscaneoResp.desde(e) for e in escaneos]
 
 
-@router.delete("/historial/{item_id}", status_code=204)
-def borrar_historial(
+@router.delete("/escaneos/{item_id}", status_code=204)
+def borrar_escaneo(
     item_id: int,
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
-    item = db.get(models.Historial, item_id)
+    item = db.get(models.Escaneo, item_id)
     if item is None or item.usuario_id != usuario.id:
         raise HTTPException(status_code=404, detail="No encontrado")
-    db.delete(item)
+    db.delete(item)  # los campos se borran en cascada
+    db.commit()
+
+
+@router.delete("/escaneos", status_code=204, summary="Vaciar el historial")
+def vaciar_escaneos(
+    usuario: models.Usuario = Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    db.execute(delete(models.Escaneo).where(models.Escaneo.usuario_id == usuario.id))
     db.commit()
 
 
@@ -89,9 +115,23 @@ def crear_guardado(
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
-    guardado = models.Guardado(usuario_id=usuario.id, **datos.model_dump())
+    if not datos.marca and not datos.droga:
+        raise HTTPException(
+            status_code=400, detail="Hay que indicar al menos la marca o la droga"
+        )
+
+    guardado = models.Guardado(
+        usuario_id=usuario.id,
+        medicamento_id=resolver_medicamento(db, datos.marca, datos.droga, datos.dosis),
+        **datos.model_dump(),
+    )
     db.add(guardado)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Restricción uq_guardado_usuario_medicamento: ya lo tenía guardado.
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Ya lo tenés en tus medicamentos")
     db.refresh(guardado)
     return guardado
 

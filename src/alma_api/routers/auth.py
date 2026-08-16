@@ -19,9 +19,10 @@ def registro(datos: schemas.RegistroReq, db: Session = Depends(get_db)):
     if existe:
         raise HTTPException(status_code=409, detail="Ese email ya está registrado")
     usuario = models.Usuario(
-        email=datos.email,
+        email=datos.email,  # el esquema ya lo normalizó a minúsculas
         password_hash=hash_password(datos.password),
         nombre=datos.nombre,
+        apellido=datos.apellido,
         preferencias=models.Preferencias(),  # preferencias por defecto
     )
     db.add(usuario)

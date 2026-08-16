@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 from alma_api import debug_log
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
+from alma_api.routers import catalogo as catalogo_router
 from alma_api.routers import usuario as usuario_router
+from alma_db import escaneos as repo_escaneos
 from alma_db import models
-from alma_db.database import crear_tablas, get_db
+from alma_db.database import get_db, verificar_esquema
 from alma_model.pipeline import Campo, Identificacion, UMBRAL_DEFAULT, _modelos
 # Motor OCR de producción: EasyOCR (deep learning), superior a Tesseract en la
 # lectura de logotipos de marca (ver notebook 07_comparacion_ocr). Rinde mejor
@@ -26,7 +28,10 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    crear_tablas()  # crea las tablas de usuario si no existen
+    # El esquema lo gestiona Alembic (alembic upgrade head). Acá solo se
+    # comprueba que la base esté al día, para fallar al arrancar con un mensaje
+    # claro y no en el primer request.
+    verificar_esquema()
     yield
 
 
@@ -53,6 +58,7 @@ app.add_middleware(
 
 app.include_router(auth_router.router)
 app.include_router(usuario_router.router)
+app.include_router(catalogo_router.router)
 
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB
@@ -148,13 +154,10 @@ async def identificar_endpoint(
     # Si hay usuario autenticado, se guarda solo el resultado estructurado.
     # La imagen y el texto OCR crudo NO se persisten (dato de salud sensible).
     if usuario is not None:
-        db.add(models.Historial(
-            usuario_id=usuario.id,
-            marca=ident.marca.valor if ident.marca else None,
-            droga=ident.droga.valor if ident.droga else None,
-            dosis=ident.dosis.valor if ident.dosis else None,
-            confiable=ident.confiable,
-        ))
+        # En esta rama el endpoint recibe una sola foto. La columna admite más
+        # porque la multi-captura ya existe en la rama validacion-flexible: al
+        # unir las dos, acá va len(imagen).
+        repo_escaneos.registrar(db, usuario.id, ident, cantidad_imagenes=1)
         db.commit()
 
     return Respuesta.desde(ident, texto, conf_ocr)

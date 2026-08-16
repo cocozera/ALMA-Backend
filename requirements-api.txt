@@ -15,6 +15,7 @@ sklearn-crfsuite==0.5.0
 joblib==1.5.3
 sqlalchemy==2.0.51
 psycopg2-binary==2.9.12
+alembic==1.19.1
 bcrypt==5.0.0
 pyjwt==2.13.0
 email-validator==2.3.0
