@@ -445,7 +445,11 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
 
     # DOSIS: nunca pasa por un modelo generativo ni clasificador.
     if not entidades["DOSIS"]:
-        resultado.alertas.append("No se encontró la dosis en el texto")
+        inferida = _dosis_junto_a_la_marca(resultado, tokens)
+        if inferida is not None:
+            resultado.dosis = Campo(inferida, resultado.marca.confianza, inferida)
+        else:
+            resultado.alertas.append("No se encontró la dosis en el texto")
     else:
         palabras, conf_crf = max(entidades["DOSIS"], key=lambda e: e[1])
         texto_original = " ".join(palabras)  # trazabilidad: lo que entregó el OCR
@@ -706,6 +710,58 @@ def _componer_mensaje(r: Identificacion) -> str:
             enumerado = ", ".join(faltan[:-1]) + " ni " + faltan[-1]
         frases.append(f"No pude leer {enumerado}. Probá otra foto más cerca.")
     return " ".join(frases)
+
+
+NUMERO_SOLO = re.compile(r"^\d+(?:[.,]\d+)?$")
+DOSIS_REGISTRADA = re.compile(r"^(\d+(?:\.\d+)?)([a-z%]+)$")
+
+
+def _dosis_junto_a_la_marca(
+    resultado: Identificacion, tokens: list[str]
+) -> str | None:
+    # Recupera la dosis cuando el envase imprime el número SIN la unidad, pegado
+    # al nombre comercial: "Losacor 50" es losartán 50 mg, pero la caja no escribe
+    # "mg" en ninguna parte. Son 448 de los 5.946 medicamentos del maestro
+    # (Tranquinal 0.5, Cardiorex 10, Tryptanol 25, Broncolium 200...).
+    #
+    # La unidad NO se inventa: se recupera del registro oficial. Solo se informa
+    # si esa cifra figura como dosis de esa marca, con una única unidad posible.
+    #
+    # Tres restricciones que acotan el riesgo, porque esta es la primera vía por
+    # la que una dosis entra sin haber sido leída completa del envase:
+    #   1. Solo actúa si el CRF no encontró ninguna dosis en el texto: nunca
+    #      reemplaza ni sortea una lectura que fue rechazada por las validaciones.
+    #   2. El número tiene que estar pegado a la marca (los dos tokens
+    #      siguientes), no en cualquier parte del envase: así el "30" de
+    #      "30 comprimidos" o el "2027" de un vencimiento quedan fuera.
+    #   3. Si la cifra admite más de una unidad en el registro, se descarta por
+    #      ambigüedad.
+    m = _modelos()
+    if resultado.marca is None or resultado.marca.valor is None:
+        return None
+    registradas: set[str] = set()
+    for palabra in resultado.marca.valor.split():
+        registradas |= m["dosis_por_marca"].get(_norm(palabra), set())
+    if not registradas:
+        return None
+
+    palabras_marca = {_norm(p) for p in resultado.marca.valor.split()}
+    limpios = [_limpiar_borde(t) for t in tokens]
+    numeros: set[str] = set()
+    for i, token in enumerate(limpios):
+        if _norm(token) not in palabras_marca:
+            continue
+        for j in (i + 1, i + 2):
+            if j < len(limpios) and NUMERO_SOLO.match(limpios[j]):
+                numeros.add(_norm(limpios[j]))
+
+    candidatas = set()
+    for numero in numeros:
+        for registrada in registradas:
+            match = DOSIS_REGISTRADA.match(registrada)
+            if match and match.group(1) == numero:
+                candidatas.add(f"{match.group(1)} {match.group(2)}")
+    return candidatas.pop() if len(candidatas) == 1 else None
 
 
 def _dosis_plausible(
