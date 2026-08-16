@@ -324,6 +324,22 @@ SALES_QUIMICAS = {
 }
 
 
+# Símbolos que el envase imprime pegados a la palabra y el OCR arrastra: el ®
+# junto al nombre comercial, comillas, viñetas. El clasificador de léxico ya los
+# descartaba, pero el CRF los veía y su confianza se desplomaba: en una caja de
+# ENANTYUM el motor devolvió "Enantyum?" (así lee el ®) y la marginal del CRF
+# cayó de 1.00 a 0.44, por debajo del umbral, tirando abajo la marca aunque el
+# clasificador la reconociera con 0.86. La confianza final es el mínimo de ambas.
+BORDES_RUIDO = "\"'“”®™*.,;:/|()[]{}¡!¿?_"
+
+
+def _limpiar_borde(token: str) -> str:
+    # Quita los símbolos del borde. Si el token es solo puntuación (basura de
+    # logos que el CRF aprende a etiquetar como ruido), se devuelve intacto.
+    limpio = token.strip(BORDES_RUIDO)
+    return limpio if limpio and any(c.isalnum() for c in limpio) else token
+
+
 def _reconocer_entidad(
     palabras: list[str],
     umbral: float,
@@ -401,8 +417,13 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         resultado.alertas.append("No se recibió texto para analizar")
         return resultado
 
+    # El CRF recibe los tokens sin la puntuación de los bordes; las entidades se
+    # arman con los tokens ORIGINALES, para que la trazabilidad siga mostrando lo
+    # que el OCR entregó realmente.
     marcas_gaz, drogas_gaz = m["gazetteers"]
-    features = sequence_features(tokens, marcas_gaz, drogas_gaz)
+    features = sequence_features(
+        [_limpiar_borde(t) for t in tokens], marcas_gaz, drogas_gaz
+    )
     etiquetas = m["crf"].predict_single(features)
     marginales = m["crf"].predict_marginals_single(features)
     entidades = _extraer_entidades(tokens, etiquetas, marginales)
@@ -427,8 +448,13 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         resultado.alertas.append("No se encontró la dosis en el texto")
     else:
         palabras, conf_crf = max(entidades["DOSIS"], key=lambda e: e[1])
-        texto_original = " ".join(palabras)
-        dosis, formato_ok = normalizar_dosis(texto_original)
+        texto_original = " ".join(palabras)  # trazabilidad: lo que entregó el OCR
+        # La normalización trabaja sobre el texto sin puntuación de borde: el OCR
+        # arrastra el signo que sigue a la cifra en el envase ("50 mcg;", "5 mg.",
+        # "875 mg,") y esas tres dosis, correctas, se descartaban por el símbolo.
+        dosis, formato_ok = normalizar_dosis(
+            " ".join(_limpiar_borde(p) for p in palabras)
+        )
         if formato_ok and conf_crf >= umbral:
             estado, mensaje = _validar_dosis_semantica(resultado, dosis, texto_ocr)
         else:
