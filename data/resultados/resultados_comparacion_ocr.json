@@ -3,58 +3,14 @@
     "campos": [
       {
         "campo": "marca",
-        "cobertura": 0.48936170212765956,
-        "exact_estricta": 0.5434782608695652,
-        "exact_nucleo": 0.8043478260869565
+        "cobertura": 0.574468085106383,
+        "exact_estricta": 0.5185185185185185,
+        "exact_nucleo": 0.7777777777777778
       },
       {
         "campo": "droga",
-        "cobertura": 0.45161290322580644,
-        "exact_estricta": 0.8809523809523809
-      },
-      {
-        "campo": "dosis",
-        "cobertura": 0.25862068965517243,
-        "exact_estricta": 1.0
-      }
-    ],
-    "identificacion_completa": 0.0862,
-    "segundos": 45.1
-  },
-  "EasyOCR (sin prep)": {
-    "campos": [
-      {
-        "campo": "marca",
-        "cobertura": 0.6382978723404256,
-        "exact_estricta": 0.5666666666666667,
-        "exact_nucleo": 0.85
-      },
-      {
-        "campo": "droga",
-        "cobertura": 0.6559139784946236,
-        "exact_estricta": 0.9016393442622951
-      },
-      {
-        "campo": "dosis",
-        "cobertura": 0.43103448275862066,
-        "exact_estricta": 0.92
-      }
-    ],
-    "identificacion_completa": 0.2069,
-    "segundos": 285.2
-  },
-  "EasyOCR (prep)": {
-    "campos": [
-      {
-        "campo": "marca",
-        "cobertura": 0.648936170212766,
-        "exact_estricta": 0.5901639344262295,
-        "exact_nucleo": 0.8688524590163934
-      },
-      {
-        "campo": "droga",
-        "cobertura": 0.6021505376344086,
-        "exact_estricta": 0.8928571428571429
+        "cobertura": 0.5376344086021505,
+        "exact_estricta": 0.8
       },
       {
         "campo": "dosis",
@@ -62,7 +18,51 @@
         "exact_estricta": 0.9565217391304348
       }
     ],
-    "identificacion_completa": 0.1897,
-    "segundos": 477.7
+    "identificacion_completa": 0.1724,
+    "segundos": 45.3
+  },
+  "EasyOCR (sin prep)": {
+    "campos": [
+      {
+        "campo": "marca",
+        "cobertura": 0.723404255319149,
+        "exact_estricta": 0.5147058823529411,
+        "exact_nucleo": 0.8529411764705882
+      },
+      {
+        "campo": "droga",
+        "cobertura": 0.6774193548387096,
+        "exact_estricta": 0.8888888888888888
+      },
+      {
+        "campo": "dosis",
+        "cobertura": 0.6206896551724138,
+        "exact_estricta": 1.0
+      }
+    ],
+    "identificacion_completa": 0.2759,
+    "segundos": 293.9
+  },
+  "EasyOCR (prep)": {
+    "campos": [
+      {
+        "campo": "marca",
+        "cobertura": 0.6914893617021277,
+        "exact_estricta": 0.5538461538461539,
+        "exact_nucleo": 0.8923076923076924
+      },
+      {
+        "campo": "droga",
+        "cobertura": 0.6774193548387096,
+        "exact_estricta": 0.8571428571428571
+      },
+      {
+        "campo": "dosis",
+        "cobertura": 0.5689655172413793,
+        "exact_estricta": 1.0
+      }
+    ],
+    "identificacion_completa": 0.2931,
+    "segundos": 489.3
   }
 }
