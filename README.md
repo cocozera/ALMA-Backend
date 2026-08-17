@@ -63,6 +63,21 @@ Tras editar los modelos de `src/alma_db/models.py`:
 alembic revision --autogenerate -m "descripción del cambio"
 ```
 
+### Probar sin escribir en la base
+
+Durante el desarrollo conviene poder usar fotos de ensayo sin dejarlas
+registradas. Con `ALMA_PERSISTIR=0` la API no escribe **nada** en la base:
+
+```bash
+ALMA_PERSISTIR=0 PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
+```
+
+`POST /identificar` responde igual (con o sin token, la identificación no
+depende de la base) y los endpoints de cuenta e historial devuelven `503` con el
+motivo. En ese modo tampoco hace falta que PostgreSQL esté levantado, así que
+sirve además para correr el backend en una máquina sin base — por ejemplo, para
+una demostración. `GET /salud` informa el modo en el campo `persistencia`.
+
 ### Privacidad
 
 La base de datos **no almacena imágenes ni el texto crudo del OCR** (datos de
