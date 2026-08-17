@@ -39,7 +39,14 @@ COPY models/clasificador_lexico/ ./models/clasificador_lexico/
 COPY data/maestro/ ./data/maestro/
 COPY data/gazetteers/ ./data/gazetteers/
 
+# Migraciones de la base: el esquema se versiona con Alembic y se aplica al
+# arrancar el contenedor (ver docker-entrypoint.sh).
+COPY alembic/ ./alembic/
+COPY alembic.ini .
+COPY docker-entrypoint.sh .
+RUN chmod +x docker-entrypoint.sh
+
 ENV PYTHONPATH=/app/src
 EXPOSE 8000
 
-CMD ["uvicorn", "alma_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["./docker-entrypoint.sh"]

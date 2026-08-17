@@ -15,8 +15,9 @@ from alma_api import debug_log
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import usuario as usuario_router
+from alma_db import escaneos as repo_escaneos
 from alma_db import models
-from alma_db.database import crear_tablas, get_db
+from alma_db.database import get_db, verificar_esquema
 from alma_model.pipeline import (
     Campo, Identificacion, UMBRAL_DEFAULT, _modelos, fusionar,
 )
@@ -28,7 +29,10 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    crear_tablas()  # crea las tablas de usuario si no existen
+    # El esquema lo gestiona Alembic (alembic upgrade head). Acá solo se
+    # comprueba que la base esté al día, para fallar al arrancar con un mensaje
+    # claro y no en el primer request.
+    verificar_esquema()
     yield
 
 
@@ -195,13 +199,9 @@ async def identificar_endpoint(
     # Si hay usuario autenticado, se guarda solo el resultado estructurado.
     # La imagen y el texto OCR crudo NO se persisten (dato de salud sensible).
     if usuario is not None:
-        db.add(models.Historial(
-            usuario_id=usuario.id,
-            marca=ident.marca.valor if ident.marca else None,
-            droga=ident.droga.valor if ident.droga else None,
-            dosis=ident.dosis.valor if ident.dosis else None,
-            confiable=ident.confiable,
-        ))
+        repo_escaneos.registrar(
+            db, usuario.id, ident, cantidad_imagenes=len(imagen)
+        )
         db.commit()
 
     return Respuesta.desde(ident, texto, conf_ocr)

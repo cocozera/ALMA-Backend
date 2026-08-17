@@ -1,18 +1,29 @@
-# Conexión a la base de datos de usuarios (SQLAlchemy).
+# Conexión a la base de datos (SQLAlchemy).
+#
+# ALMA usa PostgreSQL como único motor, en desarrollo y en producción. Antes se
+# soportaba SQLite para desarrollo, pero mantener dos motores obliga a programar
+# contra el mínimo común denominador y esconde diferencias reales de
+# comportamiento (tipos, restricciones, mayúsculas) hasta el despliegue.
 
 from __future__ import annotations
 
 import os
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./alma_dev.db")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", "postgresql+psycopg2://alma:alma@localhost:5432/alma"
+)
 
-# SQLite requiere check_same_thread=False para usarse con FastAPI (varios hilos).
-_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+if not DATABASE_URL.startswith("postgresql"):
+    raise RuntimeError(
+        f"ALMA requiere PostgreSQL; DATABASE_URL apunta a '{DATABASE_URL.split(':')[0]}'."
+    )
 
-engine = create_engine(DATABASE_URL, connect_args=_connect_args, pool_pre_ping=True)
+# pool_pre_ping descarta conexiones muertas antes de usarlas (el contenedor de la
+# base puede reiniciarse sin que la API se entere).
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
@@ -29,8 +40,20 @@ def get_db():
         db.close()
 
 
-def crear_tablas() -> None:
-    # Crea las tablas si no existen. Importa los modelos para registrarlos.
-    from alma_db import models  # noqa: F401
-
-    Base.metadata.create_all(bind=engine)
+def verificar_esquema() -> None:
+    # El esquema lo gestiona Alembic, no create_all: solo así se pueden aplicar
+    # cambios sobre una base que ya tiene datos (create_all crea tablas nuevas
+    # pero nunca modifica las existentes, y lo hace en silencio).
+    # Esto no migra nada; solo avisa temprano y con un mensaje claro en vez de
+    # dejar que la API falle recién en el primer request.
+    tablas = set(inspect(engine).get_table_names())
+    if "alembic_version" not in tablas:
+        raise RuntimeError(
+            "La base no tiene migraciones aplicadas. Ejecutar: alembic upgrade head"
+        )
+    faltantes = {t for t in Base.metadata.tables} - tablas
+    if faltantes:
+        raise RuntimeError(
+            f"Faltan tablas en la base ({', '.join(sorted(faltantes))}). "
+            "Ejecutar: alembic upgrade head"
+        )

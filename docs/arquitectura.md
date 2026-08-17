@@ -23,21 +23,30 @@ flowchart TB
             clf["Clasificador de léxico<br/>corrige palabras dañadas"]
             val["Reglas de validación<br/>+ umbrales de confianza"]
         end
-        datos[("Dataset maestro<br/>ANMAT + PAMI<br/>5.946 medicamentos<br/>(read-only, en memoria)")]
-        userdb[("PostgreSQL<br/>usuarios · preferencias<br/>historial · guardados<br/>(sin imágenes ni OCR)")]
+        csv[("Dataset maestro (CSV)<br/>Vademécum + PAMI<br/>5.946 medicamentos<br/>(leído en memoria)")]
     end
+
+    userdb[("PostgreSQL<br/>usuarios · escaneos<br/>escaneo_campos · guardados<br/>(sin imágenes ni OCR)")]
 
     cam -->|"foto (HTTP)"| api
     api --> prep --> ocr --> crf --> clf --> val
-    datos -.->|"léxico + validación de dosis"| clf
-    datos -.-> val
+    csv -.->|"léxico + validación de dosis"| clf
+    csv -.-> val
     val -->|"JSON: marca, droga, dosis,<br/>confianzas y alertas"| api
-    api <-->|"solo resultado estructurado<br/>si hay sesión"| userdb
+    api <-->|"resultado estructurado<br/>si hay sesión"| userdb
     api -->|"respuesta (HTTP)"| tts
 ```
 
-Nota de privacidad: la base de datos de usuario **no almacena las imágenes ni el
-texto crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
+Los dos almacenes tienen roles separados y no se mezclan:
+
+- El **dataset maestro** es un CSV que el pipeline carga en memoria. Es la única
+  fuente de verdad del catálogo y se consulta en la ruta caliente de cada
+  identificación (decenas de búsquedas por foto), por lo que no pasa por la base.
+- **PostgreSQL** guarda solo lo transaccional: cuentas, historial de escaneos y
+  medicamentos guardados.
+
+Nota de privacidad: la base de datos **no almacena las imágenes ni el texto
+crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
 resultado estructurado mínimo. La imagen se procesa en memoria y se descarta.
 
 ## Flujo de datos y decisión
@@ -83,62 +92,37 @@ oficial de medicamentos:
 3. **Validación**: la dosis leída debe existir en el registro para el medicamento
    identificado; en caso contrario, se rechaza.
 
-## Modelo de datos (base de usuarios, PostgreSQL)
+Las tres se resuelven contra el CSV cargado en memoria. El catálogo no se
+replica en PostgreSQL: mantener dos copias del mismo dato obligaría a
+sincronizarlas, y las consultas de la ruta caliente no toleran el costo de ir a
+la base por cada palabra candidata.
+
+## Modelo de datos (PostgreSQL)
+
+El esquema completo, con su diagrama entidad-relación y la justificación de cada
+decisión, está en **[modelo-datos.md](modelo-datos.md)**. En resumen:
+
+- Cuatro tablas, todas de datos de usuario: `usuarios`, `escaneos`,
+  `escaneo_campos` y `guardados`. Las preferencias de accesibilidad quedaron
+  postergadas para una iteración futura.
+- El **catálogo de medicamentos no está en la base**: sigue siendo el CSV maestro
+  leído en memoria por el pipeline (ver la sección anterior).
+- El resultado de cada identificación se descompone en una fila por campo
+  (`escaneo_campos`), conservando la confianza y la verificación contra el
+  registro oficial de cada uno.
+- El esquema se versiona con **Alembic**; las migraciones se aplican al arrancar
+  el contenedor.
 
 Nótese la ausencia deliberada de columnas para imágenes o texto OCR: la
 minimización de datos sensibles es estructural.
-
-```mermaid
-erDiagram
-    USUARIOS ||--o| PREFERENCIAS : tiene
-    USUARIOS ||--o{ HISTORIAL : registra
-    USUARIOS ||--o{ GUARDADOS : guarda
-
-    USUARIOS {
-        int id PK
-        string email UK
-        string password_hash
-        string nombre
-        datetime creado_en
-    }
-    PREFERENCIAS {
-        int id PK
-        int usuario_id FK
-        float velocidad_voz
-        string idioma
-        string tamano_texto
-    }
-    HISTORIAL {
-        int id PK
-        int usuario_id FK
-        datetime fecha
-        string marca
-        string droga
-        string dosis
-        bool confiable
-    }
-    GUARDADOS {
-        int id PK
-        int usuario_id FK
-        string marca
-        string droga
-        string dosis
-        string alias
-        text notas
-        datetime creado_en
-    }
-```
-
-El **catálogo de medicamentos** (dataset maestro) es un almacén separado, de solo
-lectura, que no forma parte de esta base relacional: se carga en memoria al
-iniciar el servicio.
 
 ## Componentes del backend (código)
 
 | Módulo | Responsabilidad |
 |---|---|
 | `src/alma_api/` | API HTTP (FastAPI): endpoints de identificación, autenticación y usuario. |
-| `src/alma_db/` | Base de datos de usuarios (SQLAlchemy): modelos, auth (JWT/bcrypt), esquemas. |
+| `src/alma_db/` | Base de datos (SQLAlchemy): modelos, auth (JWT/bcrypt), esquemas, carga del catálogo y persistencia de escaneos. |
+| `alembic/` | Migraciones versionadas del esquema. |
 | `src/alma_ocr/` | Preprocesamiento de imagen (OpenCV) y OCR (EasyOCR en producción; Tesseract disponible para comparación). |
 | `src/alma_model/pipeline.py` | Orquesta CRF + clasificador + validación + decisión. |
 | `src/alma_model/features.py` | Features del CRF (léxicas, de dominio, contexto). |

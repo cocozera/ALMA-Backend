@@ -30,15 +30,46 @@ PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
   opcionales: `umbral` (0-1) y `preprocesar` (bool). Funciona con o sin sesión:
   con token válido, guarda el resultado en el historial del usuario.
 - `POST /auth/registro`, `POST /auth/login` — cuentas de usuario (token JWT).
-- `GET/PUT /usuario/preferencias`, `GET /usuario/historial`,
-  `GET/POST/DELETE /usuario/guardados` — datos del usuario autenticado.
+  El registro pide email, contraseña, nombre y apellido.
+- `GET/DELETE /usuario/escaneos`, `GET/POST/DELETE /usuario/guardados`,
+  `GET /usuario/perfil`, `DELETE /usuario/cuenta` — datos del usuario
+  autenticado.
 - Documentación interactiva en `http://localhost:8000/docs`.
+
+## Base de datos
+
+PostgreSQL 16, en desarrollo y en producción, con el esquema versionado con
+Alembic. Guarda **solo datos de usuario**: el catálogo de medicamentos no es una
+tabla, sigue siendo el CSV maestro que el pipeline lee en memoria. El diseño
+completo y el porqué de esa separación están en
+[`docs/modelo-datos.md`](docs/modelo-datos.md).
+
+Con Docker no hay nada que hacer: el contenedor aplica las migraciones al
+arrancar. Para trabajar en local:
+
+```bash
+brew install postgresql@16 && brew services start postgresql@16
+createdb alma && psql -d postgres -c "CREATE ROLE alma LOGIN PASSWORD 'alma'"
+```
+
+```bash
+export DATABASE_URL="postgresql+psycopg2://alma:alma@localhost:5432/alma"
+alembic upgrade head   # crea o actualiza el esquema
+```
+
+Tras editar los modelos de `src/alma_db/models.py`:
+
+```bash
+alembic revision --autogenerate -m "descripción del cambio"
+```
 
 ### Privacidad
 
-La base de datos de usuario **no almacena imágenes ni el texto crudo del OCR**
-(datos de salud sensibles, Ley 25.326): solo el resultado estructurado mínimo
-(marca, droga, dosis). Ver `docs/arquitectura.md`.
+La base de datos **no almacena imágenes ni el texto crudo del OCR** (datos de
+salud sensibles, Ley 25.326): solo el resultado estructurado mínimo (marca,
+droga, dosis, con su confianza). No hay columna donde guardarlos, así que la
+protección es estructural. `DELETE /usuario/cuenta` borra todos los datos de la
+persona en cascada. Ver `docs/arquitectura.md` y `docs/modelo-datos.md`.
 
 ```bash
 curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"
