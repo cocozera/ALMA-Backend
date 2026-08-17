@@ -1,0 +1,181 @@
+{
+  "fecha": "2026-08-16",
+  "commit": "1bb3ba3",
+  "cambios_sin_commitear_en_src": false,
+  "umbral": 0.5,
+  "n_fotos": 27,
+  "campos": {
+    "marca": {
+      "n": 24,
+      "cobertura": 0.7083333333333334,
+      "exact_estricta": 0.7058823529411765,
+      "exact_nucleo": 0.8235294117647058
+    },
+    "droga": {
+      "n": 24,
+      "cobertura": 0.8333333333333334,
+      "exact_estricta": 0.75,
+      "exact_nucleo": null
+    },
+    "dosis": {
+      "n": 18,
+      "cobertura": 0.8333333333333334,
+      "exact_estricta": 1.0,
+      "exact_nucleo": null
+    }
+  },
+  "dosis_sin_verificar": {
+    "n": 1,
+    "correctas": 1
+  },
+  "identificacion_completa": 0.3888888888888889,
+  "detalle": [
+    {
+      "archivo": "Accu_Chek.jpeg"
+    },
+    {
+      "archivo": "Accu_Chek_FastClix.jpeg"
+    },
+    {
+      "archivo": "Alverin.jpeg",
+      "marca": "SIMETICONA",
+      "droga": "(rechazado, verdad: 60 mg|300 mg)"
+    },
+    {
+      "archivo": "Amoxidal_500.jpeg",
+      "marca": "AMOXIDAL",
+      "droga": "AMOXICILINA",
+      "dosis": "500 mg"
+    },
+    {
+      "archivo": "Bucoangin_N.jpeg",
+      "marca": "CARAMELOS  <-- MAL, verdad: BUCOANGIN N",
+      "droga": "neomicina"
+    },
+    {
+      "archivo": "Corbis_5.jpeg",
+      "marca": "CORBIS",
+      "droga": "BISOPROLOL",
+      "dosis": "5 mg"
+    },
+    {
+      "archivo": "DBI_Metformina_clorhidrato_500mg.jpeg",
+      "marca": "(rechazado, verdad: D.B.I)",
+      "droga": "metformina  <-- MAL, verdad: metformina clorhidrato",
+      "dosis": "500 mg"
+    },
+    {
+      "archivo": "Deltisona_B40mg.jpeg",
+      "marca": "DELTISONA meprednisona  <-- MAL, verdad: DELTISONA B",
+      "droga": "(rechazado, verdad: meprednisona)",
+      "dosis": "40mg"
+    },
+    {
+      "archivo": "Dexopral_30.jpeg",
+      "marca": "DEXOPRAL",
+      "droga": "dexlansoprazol",
+      "dosis": "(rechazado, verdad: 30 mg)"
+    },
+    {
+      "archivo": "Dramamine.jpeg",
+      "marca": "(rechazado, verdad: DRAMAMINE)",
+      "droga": "(rechazado, verdad: dimenhidrinato)"
+    },
+    {
+      "archivo": "Espironolactona_Denver_Farma_Espironolactona.jpeg",
+      "marca": "ESPIRONOLACTONA FARMA  <-- MAL, verdad: ESPIRONOLACTONA DENVER FARMA",
+      "droga": "ESPIRONOLACTONA",
+      "dosis": "25 mg"
+    },
+    {
+      "archivo": "Frevia.jpeg",
+      "marca": "FREVIA",
+      "droga": "fumarato formoterol  <-- MAL, verdad: budesonida|budesonide|formoterol",
+      "dosis": "160 mcg"
+    },
+    {
+      "archivo": "KemanatSL_Keterolaco.jpeg",
+      "marca": "KEMANAT",
+      "droga": "KETOROLAC"
+    },
+    {
+      "archivo": "Lanzopral.jpeg",
+      "marca": "(rechazado, verdad: LANZOPRAL)",
+      "droga": "lansoprazol"
+    },
+    {
+      "archivo": "Lipoglutaren5_Rosuvastatina5mg.jpeg",
+      "marca": "LIPOGLUTAREN",
+      "droga": "ROSUVASTATINA",
+      "dosis": "5 mg"
+    },
+    {
+      "archivo": "Oravil_Vitamina_D3.jpeg",
+      "marca": "ORAVIL VITAMINA",
+      "droga": "TRB  <-- MAL, verdad: vitamina d3|colecalciferol|vit.d3",
+      "dosis": "(rechazado, verdad: 100.000 UI/2 ml|100.000 UI)"
+    },
+    {
+      "archivo": "Ponstil_Forte.jpeg",
+      "marca": "(rechazado, verdad: PONSTIL FORTE)",
+      "droga": "(rechazado, verdad: acido mefenamico)"
+    },
+    {
+      "archivo": "Reliveran.jpeg",
+      "marca": "(rechazado, verdad: RELIVERAN)",
+      "droga": "metoclopramida",
+      "dosis": "(rechazado, verdad: 5‰|5 mg/ml)"
+    },
+    {
+      "archivo": "Rexner_500.jpeg",
+      "marca": "REXNER",
+      "droga": "CIPROFLOXACINA",
+      "dosis": "500 mg"
+    },
+    {
+      "archivo": "Rosufen10.jpeg",
+      "marca": "ROSUFEN",
+      "droga": "ROSUVASTATINA",
+      "dosis": "10 mg"
+    },
+    {
+      "archivo": "Serecur_Serenoa_Repens_320mg.jpeg",
+      "marca": "SERECUR",
+      "droga": "repens  <-- MAL, verdad: serenoa repens",
+      "dosis": "320 mg"
+    },
+    {
+      "archivo": "Sibionics_GS1.jpeg"
+    },
+    {
+      "archivo": "T4_Montpellier_125_Levotiroxina_Sodica_125_mcg.jpeg",
+      "marca": "(rechazado, verdad: T4 MONTPELLIER)",
+      "droga": "levotiroxina",
+      "dosis": "125 mcg"
+    },
+    {
+      "archivo": "T4_Montpellier_137_Levotiroxina_Sodica_137_mcg.jpeg",
+      "marca": "(rechazado, verdad: T4 MONTPELLIER)",
+      "droga": "levotiroxina",
+      "dosis": "137 mcg"
+    },
+    {
+      "archivo": "Turbulina10_Rosuvastatina10mg.jpeg",
+      "marca": "TURBULINA",
+      "droga": "ROSUVASTATINA",
+      "dosis": "10 mg"
+    },
+    {
+      "archivo": "Valium_Diazepam_5mg.jpeg",
+      "marca": "VALIUM",
+      "droga": "DIAZEPAM",
+      "dosis": "5 mg"
+    },
+    {
+      "archivo": "Ventolin_Salbutamol_5mg.jpeg",
+      "marca": "VENTOLIN",
+      "droga": "ácido  <-- MAL, verdad: salbutamol",
+      "dosis": "5 mg/ml [sin verificar]"
+    }
+  ]
+}

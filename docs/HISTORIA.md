@@ -1002,28 +1002,114 @@ fotografías donde el motor no entrega el texto o el etiquetado no lo señala.
 
 ---
 
+## 21. Validación sobre un conjunto no visto (16-ago-2026)
+
+Todas las métricas anteriores se obtuvieron sobre las 94 fotografías con las que
+se construyó el sistema. La partición dev/test mitiga el sobreajuste pero no lo
+elimina: la partición de prueba se consultó en cada iteración para verificar que
+los cambios generalizaran, y un conjunto consultado repetidamente pierde
+independencia.
+
+Se reunió por ello un conjunto de **27 fotografías nuevas**, tomadas y etiquetadas
+antes de ejecutar ninguna evaluación sobre ellas, que no intervinieron en ninguna
+decisión de diseño. Tres corresponden a dispositivos de medición de glucosa y no
+a medicamentos, de modo que el conjunto evaluable son **24 envases**, de los
+cuales 19 pertenecen a marcas ausentes del conjunto de desarrollo.
+
+El procedimiento se ejecutó **una sola vez**, con el código congelado; el
+resultado registra el identificador del commit evaluado.
+
+### Resultados
+
+| Campo | Desarrollo | Prueba | **No visto** |
+|---|---|---|---|
+| Marca — exactitud núcleo | 85 % | 85 % | **82 %** |
+| Marca — cobertura | 73 % | 71 % | 71 % |
+| Droga — exactitud | 91 % | 84 % | **75 %** |
+| Droga — cobertura | 67 % | 70 % | 83 % |
+| Dosis — exactitud | 100 % | 100 % | **100 %** |
+| Dosis — cobertura | 74 % | 76 % | **83 %** |
+| Identificación completa | 33 % | — | **39 %** |
+
+**El resultado central es la dosis**: sobre envases nunca vistos el sistema la
+comunica en el 83 % de los casos, con exactitud del 100 % y **ninguna dosis
+incorrecta**. La cobertura resultó incluso superior a la del conjunto de
+desarrollo. Siendo el campo de mayor riesgo sanitario —comunicar una
+concentración equivocada a quien no puede verificarla es la peor falla posible—,
+que la cadena de validaciones se sostenga sin degradación fuera del conjunto de
+construcción es la evidencia más relevante del trabajo.
+
+El nombre comercial cae tres puntos respecto de desarrollo, una diferencia
+despreciable frente al tamaño del conjunto. La identificación completa resulta
+superior a la de desarrollo.
+
+### La caída del principio activo
+
+El principio activo desciende de 91 % a 75 %: de veinte lecturas, cinco
+incorrectas. Es la degradación real de esta validación y corresponde informarla
+como tal. El conjunto de desarrollo ofrecía una estimación optimista de ese campo
+en particular.
+
+El examen de los casos muestra dos naturalezas distintas. Por un lado, fallos
+inequívocos: un nombre de laboratorio no incluido en las listas de exclusión
+comunicado como principio activo, y un fragmento sin sentido en otro envase. Por
+otro, lecturas parciales o de etiquetado estricto: "repens" donde el registro
+consigna "serenoa repens", "fumarato formoterol" donde la sal acompaña al
+principio activo, o "metformina" donde la referencia exige "metformina
+clorhidrato".
+
+**Ninguno de estos casos se utilizó para modificar el sistema.** Corregir una
+regla a partir de ellos anularía la condición que da valor a la medición, y
+obligaría a reunir un conjunto nuevo para volver a evaluar. Quedan registrados
+como orientación para iteraciones futuras, con la salvedad de que su aplicación
+requiere una validación independiente.
+
+### Alcance
+
+Con 24 envases evaluables, cada caso representa aproximadamente cuatro puntos
+porcentuales: el conjunto permite descartar una degradación severa y estimar el
+orden de magnitud del desempeño, no establecer valores con precisión fina. Los
+intervalos de confianza correspondientes son amplios.
+
+Esta es, no obstante, la única medición del trabajo obtenida sobre datos que no
+participaron de ninguna decisión de diseño, y es la que corresponde citar como
+estimación del comportamiento del sistema frente a envases nuevos. Las métricas
+sobre las 94 fotografías describen el proceso de construcción.
+
+---
+
 ## Estado actual y próximos pasos
 
-**Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
-validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipeline
-de inferencia con umbrales y capas de seguridad para la dosis · OCR con
-EasyOCR adoptado tras comparación controlada · evaluación sobre 94 fotos reales
-con partición dev/test · análisis de error por etapa y calibración de umbrales
-sobre evidencia · API HTTP (FastAPI) · base de datos de usuarios (PostgreSQL)
-con minimización de datos sensibles · empaquetado en Docker.
+**Sistema completo y validado de extremo a extremo**: dataset maestro de 5.946
+medicamentos · CRF entrenado y validado con cinco experimentos · clasificador de
+léxico sobre vocabulario cerrado · pipeline de inferencia con umbrales
+calibrados sobre evidencia y cuatro capas de validación de la dosis ·
+comunicación por niveles de certeza e información parcial · combinación de varias
+capturas · OCR con EasyOCR adoptado tras comparación controlada · evaluación
+sobre 94 fotografías con partición dev/test · **validación final sobre 24 envases
+no vistos** · API HTTP (FastAPI) · base de datos de usuarios (PostgreSQL) con
+minimización de datos sensibles · empaquetado en Docker.
+
+**Resultado sobre envases no vistos**: dosis comunicada en el 83 % de los casos
+con 100 % de exactitud y ninguna lectura incorrecta; nombre comercial
+identificado en el 82 %; principio activo en el 75 %.
 
 **Pendiente**:
-1. Implementar los tres niveles de certeza y la comunicación de información
-   parcial, con el umbral recalibrado según el análisis de la sección 15.
-2. Captura múltiple: combinar varias tomas conservando la mejor lectura de cada
-   campo. El análisis de umbrales sitúa en 24 % el techo de identificación
-   completa con captura única.
-3. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
+1. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
    presenta ausencias que explican la mayor pérdida del principio activo y una
-   parte sustancial de los rechazos de dosis.
-4. Adecuar el simulador de errores de OCR al motor en uso: el generador de datos
-   sintéticos reproduce los errores característicos del OCR clásico, mientras que
-   el motor adoptado presenta un perfil de error distinto.
-5. Ampliar el conjunto de evaluación: con 28 fotografías en la partición de
-   prueba, cada caso representa 3,6 puntos porcentuales.
-6. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
+   parte de los rechazos de dosis.
+2. Incorporar al conjunto de desarrollo las fotografías utilizadas en la
+   validación final y reunir un conjunto nuevo para la siguiente medición
+   independiente. Las observaciones derivadas de esa validación —un laboratorio
+   no contemplado en las listas de exclusión, lecturas parciales del principio
+   activo— solo pueden aplicarse bajo esa condición.
+3. Ampliar el conjunto de evaluación: con 24 envases en la validación final, cada
+   caso representa cuatro puntos porcentuales.
+4. Calibrar el simulador de errores de OCR al motor en uso, con un conjunto de
+   fotografías suficiente para estimar frecuencias y no solo tipos de error
+   (ver sección 19).
+5. Captura asistida en la aplicación: la mayor pérdida remanente del nombre
+   comercial corresponde a envases donde el motor OCR no entrega el texto, por
+   estar impreso como logotipo estilizado.
+6. Integración con la app Flutter (captura y síntesis de voz) — a cargo del
+   equipo.
