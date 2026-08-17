@@ -1018,8 +1018,8 @@ El sistema conserva dos formas de registro que conviene no confundir, porque
 responden a necesidades opuestas.
 
 La **base de datos** guarda lo que le pertenece a la persona usuaria: sus
-identificaciones anteriores y sus medicamentos guardados. Guarda el resultado
-estructurado y nada más. No existe columna alguna para la imagen ni para el texto
+identificaciones anteriores. Guarda el resultado estructurado y nada más. No
+existe columna alguna para la imagen ni para el texto
 entregado por el motor óptico, de modo que la minimización de datos sensibles
 (Ley 25.326) es estructural y no depende de recordar aplicarla.
 
@@ -1064,11 +1064,23 @@ de sesión con el correo escrito en mayúsculas —que debe resolver a la misma
 cuenta—, identificación autenticada de una fotografía real, comprobación por
 consulta directa a la base de que el escaneo quedó registrado con una fila por
 campo y su confianza, lectura del historial por la interfaz, combinación de dos
-tomas registrando cuántas se usaron, alta de un medicamento guardado y rechazo
-del duplicado, y borrado de la cuenta con la eliminación en cascada de todo lo
-asociado. En el modo sin escritura se repitieron las mismas operaciones
-comprobando que los conteos de la base permanecían inalterados y que el registro
-de diagnóstico sí continuaba funcionando.
+tomas registrando cuántas se usaron, y borrado de la cuenta con la eliminación en
+cascada de todo lo asociado. En el modo sin escritura se repitieron las mismas
+operaciones comprobando que los conteos de la base permanecían inalterados y que
+el registro de diagnóstico sí continuaba funcionando.
+
+### Una tabla que sobraba
+
+La revisión del modelo a la luz de los requerimientos dejó ver que la tabla de
+medicamentos guardados —la función "mis medicamentos"— no respondía a ningún
+requerimiento del proyecto ni a ninguna pantalla de las diseñadas: se había
+incorporado por analogía con lo que suelen ofrecer las aplicaciones, no por una
+necesidad relevada. Se eliminó junto con sus tres recorridos de la interfaz.
+
+La decisión merece registrarse porque el criterio vale más que el caso: en un
+sistema que maneja datos de salud, cada tabla que se conserva sin uso es
+superficie de exposición y obligación de custodia sin contrapartida. La función
+puede reponerse más adelante si aparece el requerimiento que la justifique.
 
 ---
 
