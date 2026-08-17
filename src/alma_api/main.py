@@ -17,7 +17,9 @@ from alma_api.routers import auth as auth_router
 from alma_api.routers import usuario as usuario_router
 from alma_db import models
 from alma_db.database import crear_tablas, get_db
-from alma_model.pipeline import Campo, Identificacion, UMBRAL_DEFAULT, _modelos
+from alma_model.pipeline import (
+    Campo, Identificacion, UMBRAL_DEFAULT, _modelos, fusionar,
+)
 # Motor OCR de producción: EasyOCR (deep learning), superior a Tesseract en la
 # lectura de logotipos de marca (ver notebook 07_comparacion_ocr). Rinde mejor
 # sin preprocesamiento (recibe la foto a color).
@@ -56,6 +58,9 @@ app.include_router(usuario_router.router)
 
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB
+# Varias tomas del mismo envase: cada una cuesta una pasada de OCR, que es la
+# etapa lenta del pipeline. Tres alcanzan para cubrir frente y laterales.
+MAX_IMAGENES = 3
 
 
 # Esquemas de respuesta
@@ -64,32 +69,50 @@ class CampoResp(BaseModel):
     valor: str | None  # texto a verbalizar; null si no fue confiable
     confianza: float  # 0-1
     texto_ocr: str  # lo que el OCR leyó, para trazabilidad
+    verificado: bool  # ¿se pudo contrastar contra el registro oficial?
 
     @classmethod
     def desde(cls, campo: Campo | None) -> "CampoResp | None":
         if campo is None:
             return None
         return cls(valor=campo.valor, confianza=round(campo.confianza, 4),
-                   texto_ocr=campo.texto_ocr)
+                   texto_ocr=campo.texto_ocr, verificado=campo.verificado)
 
 
 class Respuesta(BaseModel):
-    confiable: bool  # True si no hubo ninguna alerta
+    # Tres niveles de certeza para que la app elija cómo verbalizar:
+    #   confiable=True                    -> se comunica sin reservas
+    #   advertencias no vacías            -> se comunica agregando la salvedad
+    #   alertas no vacías                 -> falta ese dato, pedir nueva captura
+    # Los dos últimos pueden darse a la vez (un campo leído sin verificar y otro
+    # que no se pudo leer).
+    confiable: bool  # True solo si no hubo alertas NI advertencias
+    nivel: str  # "completo" | "parcial" | "insuficiente": cuánto se pudo leer
+    mensaje: str  # frase lista para verbalizar (ver nota abajo)
     marca: CampoResp | None
     droga: CampoResp | None
     dosis: CampoResp | None
-    alertas: list[str]  # mensajes de relectura para el usuario
-    confianza_ocr: float  # calidad de lectura de Tesseract, 0-100
+    alertas: list[str]  # falta información: pedir nueva captura de ese campo
+    advertencias: list[str]  # hay información, pero sin poder confirmarla
+    confianza_ocr: float  # calidad de lectura del motor OCR, 0-100
     texto_ocr: str  # texto crudo completo del OCR
+
+    # `mensaje` es el camino principal para la app: ya combina los datos leídos,
+    # las salvedades y lo que falta, con las unidades expandidas para el lector de
+    # voz. Los campos estructurados quedan disponibles para componer distinto
+    # (por ejemplo, repetir solo la dosis a pedido del usuario).
 
     @classmethod
     def desde(cls, ident: Identificacion, texto: str, conf_ocr: float) -> "Respuesta":
         return cls(
             confiable=ident.confiable,
+            nivel=ident.nivel,
+            mensaje=ident.mensaje,
             marca=CampoResp.desde(ident.marca),
             droga=CampoResp.desde(ident.droga),
             dosis=CampoResp.desde(ident.dosis),
             alertas=ident.alertas,
+            advertencias=ident.advertencias,
             confianza_ocr=round(conf_ocr, 1),
             texto_ocr=texto,
         )
@@ -110,7 +133,12 @@ def salud() -> dict:
 
 @app.post("/identificar", response_model=Respuesta, summary="Identificar medicamento")
 async def identificar_endpoint(
-    imagen: UploadFile = File(..., description="Foto del frente de la caja"),
+    imagen: list[UploadFile] = File(
+        ...,
+        description="Foto del frente de la caja. Se puede repetir el campo para "
+        "enviar varias tomas del mismo envase: se combinan quedándose con la "
+        "mejor lectura de cada dato.",
+    ),
     umbral: float = Query(
         UMBRAL_DEFAULT, ge=0.0, le=1.0,
         description="Umbral de confianza para aceptar cada campo (0-1).",
@@ -123,23 +151,42 @@ async def identificar_endpoint(
     usuario: models.Usuario | None = Depends(usuario_opcional),
     db: Session = Depends(get_db),
 ) -> Respuesta:
-    # Recibe la foto de una caja y devuelve la identificación del medicamento.
-    if imagen.content_type not in TIPOS_IMAGEN:
+    # Recibe una o varias fotos de una caja y devuelve la identificación.
+    if len(imagen) > MAX_IMAGENES:
         raise HTTPException(
-            status_code=415,
-            detail=f"Tipo no soportado: {imagen.content_type}. Usar JPEG, PNG o WebP.",
+            status_code=413,
+            detail=f"Máximo {MAX_IMAGENES} imágenes por consulta.",
         )
-    datos = await imagen.read()
-    if not datos:
-        raise HTTPException(status_code=400, detail="La imagen está vacía.")
-    if len(datos) > MAX_BYTES:
-        raise HTTPException(status_code=413, detail="La imagen supera los 15 MB.")
 
-    arr = cv2.imdecode(np.frombuffer(datos, np.uint8), cv2.IMREAD_COLOR)
-    if arr is None:
-        raise HTTPException(status_code=400, detail="No se pudo decodificar la imagen.")
+    lecturas: list[tuple[Identificacion, str]] = []
+    textos: list[str] = []
+    confianzas: list[float] = []
+    for archivo in imagen:
+        if archivo.content_type not in TIPOS_IMAGEN:
+            raise HTTPException(
+                status_code=415,
+                detail=f"Tipo no soportado: {archivo.content_type}. Usar JPEG, PNG o WebP.",
+            )
+        datos = await archivo.read()
+        if not datos:
+            raise HTTPException(status_code=400, detail="La imagen está vacía.")
+        if len(datos) > MAX_BYTES:
+            raise HTTPException(status_code=413, detail="La imagen supera los 15 MB.")
 
-    ident, texto, conf_ocr = identificar_desde_array(arr, umbral, preprocesar)
+        arr = cv2.imdecode(np.frombuffer(datos, np.uint8), cv2.IMREAD_COLOR)
+        if arr is None:
+            raise HTTPException(status_code=400, detail="No se pudo decodificar la imagen.")
+
+        parcial, texto_img, conf_img = identificar_desde_array(arr, umbral, preprocesar)
+        lecturas.append((parcial, texto_img))
+        textos.append(texto_img)
+        confianzas.append(conf_img)
+
+    ident = fusionar(lecturas, umbral)
+    # Con varias tomas se informa el texto de todas (trazabilidad) y la mejor
+    # confianza de lectura, que es la que representa a la captura que aportó más.
+    texto = "\n".join(textos)
+    conf_ocr = max(confianzas) if confianzas else 0.0
 
     # Registro de diagnóstico SOLO PARA PRUEBAS (texto OCR crudo + resultado).
     # Desactivado salvo que ALMA_DEBUG_LOG=1. Ver alma_api/debug_log.py.

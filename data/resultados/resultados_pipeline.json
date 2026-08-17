@@ -3,18 +3,18 @@
   "medicamentos_test": 1187,
   "por_campo": {
     "marca": {
-      "cobertura": 0.9275,
-      "exactitud_aceptadas": 0.7048
+      "cobertura": 0.9427,
+      "exactitud_aceptadas": 0.7006
     },
     "droga": {
-      "cobertura": 0.8846,
-      "exactitud_aceptadas": 0.9076
+      "cobertura": 0.9082,
+      "exactitud_aceptadas": 0.9054
     },
     "dosis": {
-      "cobertura": 0.9459,
-      "exactitud_aceptadas": 0.9377
+      "cobertura": 0.9607,
+      "exactitud_aceptadas": 0.9284
     }
   },
-  "identificacion_completa": 0.527,
+  "identificacion_completa": 0.5442,
   "nota": "evaluación sintética (mismo generador que el entrenamiento); la evaluación honesta es con fotos reales"
 }

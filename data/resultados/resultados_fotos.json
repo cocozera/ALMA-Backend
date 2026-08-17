@@ -1,63 +1,86 @@
 {
-  "global": {
-    "marca": {
-      "cobertura": 0.4043,
-      "exactitud_estricta": 0.5526,
-      "exactitud_nucleo": 0.8421
+  "motor": "EasyOCR sin preprocesamiento",
+  "umbral": 0.5,
+  "n_fotos": 94,
+  "campos": {
+    "global": {
+      "marca": {
+        "n": 94,
+        "cobertura": 0.723404255319149,
+        "exact_estricta": 0.5147058823529411,
+        "exact_nucleo": 0.8529411764705882,
+        "aciertos": 58
+      },
+      "droga": {
+        "n": 93,
+        "cobertura": 0.6774193548387096,
+        "exact_estricta": 0.8888888888888888,
+        "exact_nucleo": null,
+        "aciertos": 56
+      },
+      "dosis": {
+        "n": 60,
+        "cobertura": 0.75,
+        "exact_estricta": 1.0,
+        "exact_nucleo": null,
+        "aciertos": 45
+      }
     },
-    "droga": {
-      "cobertura": 0.4086,
-      "exactitud_estricta": 0.9211
+    "dev": {
+      "marca": {
+        "n": 66,
+        "cobertura": 0.7272727272727273,
+        "exact_estricta": 0.6041666666666666,
+        "exact_nucleo": 0.8541666666666666,
+        "aciertos": 41
+      },
+      "droga": {
+        "n": 66,
+        "cobertura": 0.6666666666666666,
+        "exact_estricta": 0.9090909090909091,
+        "exact_nucleo": null,
+        "aciertos": 40
+      },
+      "dosis": {
+        "n": 43,
+        "cobertura": 0.7441860465116279,
+        "exact_estricta": 1.0,
+        "exact_nucleo": null,
+        "aciertos": 32
+      }
     },
-    "dosis": {
-      "cobertura": 0.2586,
-      "exactitud_estricta": 1.0
+    "test": {
+      "marca": {
+        "n": 28,
+        "cobertura": 0.7142857142857143,
+        "exact_estricta": 0.3,
+        "exact_nucleo": 0.85,
+        "aciertos": 17
+      },
+      "droga": {
+        "n": 27,
+        "cobertura": 0.7037037037037037,
+        "exact_estricta": 0.8421052631578947,
+        "exact_nucleo": null,
+        "aciertos": 16
+      },
+      "dosis": {
+        "n": 17,
+        "cobertura": 0.7647058823529411,
+        "exact_estricta": 1.0,
+        "exact_nucleo": null,
+        "aciertos": 13
+      }
     }
   },
-  "dev": {
-    "marca": {
-      "cobertura": 0.3788,
-      "exactitud_estricta": 0.6,
-      "exactitud_nucleo": 0.88
-    },
-    "droga": {
-      "cobertura": 0.4091,
-      "exactitud_estricta": 0.8889
-    },
-    "dosis": {
-      "cobertura": 0.2857,
-      "exactitud_estricta": 1.0
-    }
+  "niveles": {
+    "parcial": 59,
+    "insuficiente": 12,
+    "completo": 23
   },
-  "test": {
-    "marca": {
-      "cobertura": 0.4643,
-      "exactitud_estricta": 0.4615,
-      "exactitud_nucleo": 0.7692
-    },
-    "droga": {
-      "cobertura": 0.4074,
-      "exactitud_estricta": 1.0
-    },
-    "dosis": {
-      "cobertura": 0.1875,
-      "exactitud_estricta": 1.0
-    }
+  "dosis_sin_verificar": {
+    "n": 13,
+    "correctas": 13
   },
-  "global_sin_preprocesamiento": {
-    "marca": {
-      "cobertura": 0.3723,
-      "exactitud_estricta": 0.4286
-    },
-    "droga": {
-      "cobertura": 0.4409,
-      "exactitud_estricta": 0.8537
-    },
-    "dosis": {
-      "cobertura": 0.2586,
-      "exactitud_estricta": 0.9333
-    }
-  },
-  "fotos": 94,
-  "umbral": 0.7
+  "dosis_incorrectas": []
 }

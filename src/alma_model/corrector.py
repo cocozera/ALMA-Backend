@@ -220,7 +220,14 @@ def en_lexico(palabra: str, lexico: set[str]) -> bool:
 
 # Sustituciones seguras solo en contexto numérico (un modelo que "adivina" una
 # dosis es un riesgo sanitario; una regla determinística no puede alucinar).
-SUSTITUCIONES_DOSIS = {"O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "B": "8"}
+# "A" por "4" es una confusión observada con EasyOCR sobre una caja real
+# (SINTROM 4mg leído "Amg"). El resto son las clásicas del OCR.
+SUSTITUCIONES_DOSIS = {
+    "O": "0", "o": "0", "l": "1", "I": "1", "S": "5", "B": "8", "A": "4",
+}
+
+# Prefijo numérico y unidad de un token de dosis: "4mg" -> ("4", "mg").
+UNIDAD_FINAL = re.compile(r"^(.*?)(mg|mcg|µg|ug|g|ml|ui|%)$", re.IGNORECASE)
 DOSIS_VALIDA = re.compile(
     r"^\d+([.,]\d+)?(/\d+([.,]\d+)?)*\s*(mg|mcg|µg|ug|g|ml|ui|u\.?i\.?|%)(/(\d+([.,]\d+)?\s*)?ml)?$",
     re.IGNORECASE,
@@ -229,9 +236,21 @@ DOSIS_VALIDA = re.compile(
 
 def normalizar_dosis(texto: str) -> tuple[str | None, bool]:
     # Normaliza una dosis con reglas determinísticas y la valida.
+    #
+    # La sustitución se aplicaba solo a los tokens que YA contenían algún dígito,
+    # de modo que una cifra enteramente mal leída quedaba fuera de alcance: en una
+    # caja de SINTROM el motor devolvió "Amg" por "4mg" y la dosis se descartaba.
+    # Cuando el token termina en una unidad se corrige el prefijo aunque no tenga
+    # dígitos, pero NUNCA la unidad: sustituir dentro de ella convertiría "mg" en
+    # "m9" y rompería lecturas correctas.
     tokens = []
     for token in texto.split():
-        if any(c.isdigit() for c in token):
+        m = UNIDAD_FINAL.match(token)
+        if m:
+            prefijo, unidad = m.groups()
+            prefijo = "".join(SUSTITUCIONES_DOSIS.get(c, c) for c in prefijo)
+            token = prefijo + unidad
+        elif any(c.isdigit() for c in token):
             token = "".join(SUSTITUCIONES_DOSIS.get(c, c) for c in token)
         tokens.append(token)
     normalizada = " ".join(tokens)

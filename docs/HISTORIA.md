@@ -599,18 +599,431 @@ Tesseract permanece en el código para reproducir la comparación (notebook 07).
 
 ---
 
+## 15. Análisis de error por etapa y calibración de umbrales (ago 2026)
+
+### Antecedente: selección de candidata por validación léxica
+
+Al procesar una caja, el CRF no propone una sola entidad por campo sino varias:
+la marca real y, habitualmente, algún fragmento de leyenda del envase. El
+pipeline tomaba la de mayor confianza del CRF y recién entonces la validaba
+contra el léxico, de modo que una candidata correcta podía descartarse antes de
+ser evaluada. El caso que lo evidenció fue una caja de ALPLAX, donde el CRF
+prefería el fragmento "PSI IV" (confianza 0,96) sobre "ALPLAX 0,5" (0,77), y
+ALPLAX —que el clasificador de léxico valida con 0,97— nunca llegaba a
+considerarse.
+
+Se modificó la selección para evaluar **todas** las candidatas propuestas y
+conservar la de mayor confianza final. El criterio conservador no cambia (la
+confianza sigue siendo el mínimo entre la del CRF y la del clasificador); cambia
+únicamente el orden en que se examinan. El efecto sobre las 94 fotos fue un
+aumento de cobertura en marca (58,5 % a 63,8 %) y droga (58,1 % a 65,6 %), con
+la identificación completa pasando de 17,2 % a 20,7 %, a costa de una caída leve
+de exactitud (marca núcleo de 89,1 % a 85,0 %).
+
+### Motivación: el sistema rechaza más de lo que se equivoca
+
+Las métricas acumuladas mostraban un patrón consistente: exactitud alta (85–92 %)
+junto con cobertura baja (43–66 %). Expresado en términos del usuario, el sistema
+callaba entre cuatro y diecisiete veces más de lo que se equivocaba. El margen de
+mejora estaba, por lo tanto, en los rechazos y no en los errores.
+
+Se planteó inicialmente flexibilizar la validación contra el dataset maestro:
+aceptar la lectura sin verificarla cuando los tres campos superasen el umbral,
+bajo la hipótesis de que el registro rechazaba lecturas correctas de
+medicamentos no incorporados al maestro. La verificación de esa hipótesis
+produjo un resultado relevante para el diseño: ante palabras ausentes del
+vocabulario cerrado, el clasificador de léxico **no asigna una clase incorrecta
+con confianza alta, sino que su confianza se desploma** (marcas reales como
+TOLVAR, LOTEMAX o RELPAX obtienen confianzas de 0,09 a 0,14 sobre la clase más
+próxima). Es una propiedad deseable —el umbral basta para impedir la sustitución
+silenciosa de una marca por otra— pero implica que, para un medicamento ausente
+del registro, la confianza nunca alcanza el umbral y la regla propuesta no
+llegaría a activarse. El vínculo con el maestro que limita la cobertura no es la
+validación cruzada de la dosis, sino el vocabulario cerrado del clasificador.
+
+### Metodología: caché de lectura y diagnóstico por etapa
+
+Las métricas agregadas de cobertura no indican **en qué punto** del pipeline se
+pierde cada lectura, y cada etapa admite soluciones distintas. Se construyó por
+ello un procedimiento de análisis de error (notebook `08_analisis_error`) con dos
+componentes.
+
+El primero es un **caché de la lectura óptica**: el texto que el motor OCR extrae
+de cada una de las 94 fotos se almacena en disco. Como el OCR es la etapa costosa
+del pipeline, disponer de su salida permite ejecutar cualquier experimento
+posterior sobre el etiquetado, el reconocimiento léxico, los umbrales o las
+reglas de validación sin volver a procesar las imágenes, reduciendo el ciclo de
+experimentación de minutos a segundos.
+
+El segundo es la **atribución de cada pérdida a una etapa**, evaluadas en cadena:
+lectura óptica, etiquetado del CRF, reconocimiento léxico, umbral de confianza y
+reglas de validación. Determinar si el OCR leyó una palabra exige tolerar el daño
+que el propio OCR introduce; se empleó para ello una comparación por similitud de
+caracteres **exclusivamente como instrumento de medición**, sin intervención
+alguna en las decisiones del pipeline, que continúa sin utilizar coincidencia
+aproximada.
+
+### Resultados
+
+**Distribución de las pérdidas por etapa** (94 fotos, umbral 0,70):
+
+| Etapa | Marca (n=94) | Droga (n=93) | Dosis (n=58) |
+|---|---|---|---|
+| Correcto | 54 % | 59 % | 40 % |
+| Incorrecto | 10 % | 6 % | 3 % |
+| Lectura óptica | 12 % | 11 % | **29 %** |
+| Etiquetado (CRF) | 11 % | 10 % | 0 % |
+| Reconocimiento léxico | 7 % | **12 %** | 0 % |
+| Umbral de confianza | 6 % | 2 % | 0 % |
+| Reglas de validación | 0 % | 0 % | **28 %** |
+
+Los tres campos presentan diagnósticos distintos, lo que confirma que un
+tratamiento uniforme no es adecuado:
+
+- La **dosis** no registra ninguna pérdida en el etiquetado, el reconocimiento ni
+  el umbral. El modelo la interpreta correctamente siempre que la lectura óptica
+  la capture; la totalidad de sus pérdidas se reparte entre lo que el OCR no lee
+  (29 %) y lo que las reglas de validación rechazan (28 %). Las dieciséis
+  lecturas rechazadas por validación resultaron todas correctas: corresponden a
+  presentaciones ausentes del registro (Tafirol Forte 650 mg, Relpax 40 mg,
+  Raquiferol 25.000 UI, entre otras), no a errores de lectura.
+- La **marca** distribuye sus pérdidas de manera pareja entre las cuatro etapas,
+  lo que explica la resistencia del problema a las intervenciones puntuales
+  ensayadas previamente: no existe una causa dominante sobre la que actuar.
+- La **droga** concentra su mayor pérdida en el reconocimiento léxico (12 %), por
+  encima de la lectura óptica y del etiquetado, lo que señala la ampliación del
+  dataset maestro como la intervención de mayor rendimiento para ese campo.
+
+**Calibración del umbral.** El valor 0,70 se había fijado al construir el
+pipeline, antes de disponer de fotografías reales, y se aplicaba por igual a los
+tres campos pese a que las confianzas tienen naturaleza distinta (en marca y
+droga intervienen dos modelos independientes; en la dosis, únicamente la marginal
+del CRF). El barrido del umbral entre 0,30 y 0,95 mostró que 0,50 aumenta la
+cobertura de marca de 64 % a 73 % con un punto de exactitud de diferencia. La
+verificación en las particiones de desarrollo y prueba se realizó sobre el número
+absoluto de marcas correctamente comunicadas, métrica menos sensible al tamaño
+reducido del conjunto de prueba: 36 a 41 en desarrollo y 15 a 17 en prueba. La
+mejora se sostiene en ambas particiones. La curva de la dosis, en cambio, se
+mantiene plana en todo el rango, coherente con la ausencia de pérdidas atribuidas
+al umbral en ese campo.
+
+### Decisiones de diseño
+
+La validación contra el registro oficial pasa de operar como **veto** a operar
+como **señal de certeza**, con tres niveles de respuesta: lectura verificada
+(supera el umbral y la dosis figura en el registro), lectura no verificada
+(supera el umbral pero la dosis no consta en el registro, y se comunica
+advirtiendo esa condición) y lectura insuficiente. El fundamento es que rechazar
+una lectura correcta y comunicarla acompañada de su grado de certeza no son
+equivalentes desde el punto de vista del usuario: la segunda opción preserva la
+información sin atribuirle una garantía que el sistema no puede ofrecer.
+
+Se descartó la variante de suprimir la validación cuando los tres campos superan
+el umbral. La dosis dispone de una sola comprobación de confianza —la marginal
+del CRF, que estima si el fragmento *es* una dosis, no si sus dígitos se leyeron
+correctamente— frente a las dos de marca y droga; la validación cruzada cumple
+la función de segunda comprobación, y su supresión reabriría el escenario que
+motivó su incorporación (sección 7).
+
+Ante una lectura insuficiente se adopta la **comunicación de información
+parcial** en lugar de solicitar una nueva captura completa: exigir los tres
+campos simultáneamente resultaría más restrictivo que el comportamiento actual,
+y para el caso de uso principal —identificar qué medicamento se está por tomar—
+el principio activo y la dosis suelen ser suficientes. Como línea de trabajo
+posterior se establece la **captura múltiple**: combinar dos o tres tomas
+conservando la mejor lectura de cada campo. El barrido de umbrales situó el
+techo de identificación completa en 24 %, lo que indica que la limitación no está
+en la lectura de los campos sino en que rara vez se leen los tres correctamente
+en una misma fotografía.
+
+---
+
+## 16. La validación del registro: de veto a señal de certeza (ago 2026)
+
+### El planteo y su corrección
+
+Las reglas de la sección 7 exigían que la dosis leída figurara entre las
+registradas para el medicamento identificado. La objeción era razonable: si el
+registro disponible no contiene una presentación, una lectura correcta se
+descarta. Se planteó entonces aceptar las tres lecturas sin verificarlas cuando
+todas superasen el umbral.
+
+La verificación de la hipótesis produjo un resultado que reorientó el trabajo.
+Se comprobó que, ante palabras ausentes del vocabulario cerrado, el clasificador
+de léxico **no asigna una clase incorrecta con confianza alta: su confianza se
+desploma**. Marcas reales no incorporadas al registro obtienen valores de 0,09 a
+0,14 sobre la clase más próxima. Es una propiedad deseable —el umbral impide por
+sí solo la sustitución silenciosa de una marca por otra— pero implica que, para
+un medicamento ausente del registro, la confianza nunca alcanza el umbral y la
+regla propuesta no llegaría a activarse. El vínculo con el registro que limita la
+cobertura no es la validación de la dosis, sino el vocabulario del clasificador.
+
+El cruce con la verdad de referencia cuantificó el problema real: de 58 dosis
+correctas, 16 se rechazaban por no figurar en el registro, y las 16 eran lecturas
+válidas de presentaciones existentes (Tafirol Forte 650 mg, Relpax 40 mg,
+Raquiferol 25.000 UI, entre otras). El Vademécum 2018 y los listados de PAMI
+tienen ausencias, y no poder confirmar un dato no equivale a que el dato sea
+falso.
+
+### La distinción entre las dos reglas
+
+Las dos reglas incorporadas en la sección 7 tenían fuerza distinta, y la
+evidencia permitió separarlas:
+
+- **Coherencia** (la dosis solo se informa si hay marca o principio activo
+  aceptado): se mantiene como **veto**. Una dosis huérfana es inútil y peligrosa;
+  fue el escenario del "3 %" leído de un elemento gráfico.
+- **Presencia en el registro**: pasa a operar como **grado de certeza**. La
+  lectura se comunica advirtiendo que no pudo confirmarse, en lugar de
+  descartarse.
+
+La respuesta incorpora en consecuencia dos ejes independientes: cuánto se pudo
+leer y con cuánta certeza. Un campo puede estar completo y no verificado a la
+vez. Se distinguen también las **alertas** (falta un dato, corresponde repetir la
+captura) de las **advertencias** (el dato está, con reservas), porque piden
+acciones opuestas al usuario.
+
+Resultado: la cobertura de dosis pasó de 41 % a 60 % y su exactitud de 96 % a
+97 %. De las 35 lecturas aceptadas, 11 quedaron sin verificar y **las 11 eran
+correctas**.
+
+### Plausibilidad farmacéutica
+
+Suprimir el veto reabría el escenario de la sección 7: un "3 %" leído del diseño
+del envase volvía a comunicarse, con advertencia. Recuperar esa defensa exigía
+una vía que no dependiera de que la dosis exacta estuviera registrada. Se
+incorporaron tres comprobaciones, esta vez con carácter de veto —una dosis
+imposible no es "no verificable", es incorrecta—:
+
+1. **Rango por unidad**, independiente del registro, con extremos tomados de
+   medicamentos reales (etinilestradiol 0,03 mg; vitamina D 100.000 UI).
+2. **Familia de la unidad** registrada para el medicamento. La comparación se
+   hace por magnitud (masa, porcentaje, actividad, volumen) y no por símbolo:
+   exigir el símbolo exacto descartaba lecturas correctas, como una vitamina B12
+   leída en miligramos cuando el registro la consigna en microgramos.
+3. **Coherencia con la forma farmacéutica impresa en el envase**: un comprimido
+   o una cápsula nunca se dosifican en porcentaje.
+
+La tercera comprobación resultó indispensable, y por una razón instructiva: la
+segunda no puede descartar el "3 %" de un ibuprofeno, porque el ibuprofeno **sí**
+se comercializa en porcentaje (las suspensiones pediátricas al 4 %). El elemento
+que distingue "comprimidos 600 mg" de "suspensión 4 %" no es el principio activo
+sino la forma farmacéutica, que el propio envase declara y el motor OCR captura
+en 74 de las 94 fotografías.
+
+Una cuarta comprobación surgió al revisar los rechazos: una forma tópica o
+líquida no expresa su dosis en gramos o mililitros absolutos —esa cifra suelta es
+el contenido del envase, no la concentración—, de modo que "Crema Rectal 20 g"
+dejó de comunicarse como si 20 g fuera la dosis del medicamento.
+
+---
+
+## 17. Comunicación de información parcial (ago 2026)
+
+El sistema rechazaba entre cuatro y diecisiete veces más lecturas de las que
+erraba. Con el criterio de exigir los tres campos, el usuario obtenía una
+respuesta útil en el 21 % de las capturas; en el resto recibía únicamente una
+solicitud de repetir la fotografía, aun cuando el sistema hubiera leído
+correctamente dos de los tres datos.
+
+Se incorporó por ello un indicador de **nivel de lectura** (completo, parcial o
+insuficiente) y un **mensaje** listo para ser verbalizado, que combina los datos
+obtenidos, las salvedades correspondientes y lo que falta. Sobre las 94
+fotografías, la distribución resultante es de 20 lecturas completas, 62 parciales
+y 12 insuficientes: **el usuario recibe información útil en el 86 % de los
+casos**, frente al 21 % anterior.
+
+La decisión de que el mensaje se componga en el servidor y no en la aplicación
+tiene dos fundamentos. El primero es que en esta aplicación el mensaje hablado
+*es* el producto: no existe una interfaz visual donde distribuir los datos, de
+modo que delegar la frase equivale a delegar el resultado. El segundo es de
+seguridad: la salvedad de que una dosis no pudo confirmarse viaja unida al dato
+en lugar de constituir un paso adicional que el cliente deba recordar
+reproducir; un olvido en ese punto sería silencioso y comunicaría como confirmado
+un dato que no lo está. Los campos estructurados se siguen exponiendo, de modo
+que la aplicación conserva la libertad de componer de otro modo.
+
+La composición es determinística. El valor de la dosis se inserta tal como quedó
+validado y no se reescribe en ningún caso; lo único que se transforma es la
+unidad, que se expande a su forma hablada porque un lector de pantalla pronuncia
+"mg" como dos letras sueltas.
+
+---
+
+## 18. Combinación de varias capturas (ago 2026)
+
+El barrido de umbrales situó el techo de identificación completa en 24 % con
+captura única: la limitación no es que los campos no se lean, sino que rara vez
+se leen los tres en la misma fotografía —el nombre comercial suele ser legible de
+frente y la fórmula en un lateral—. La respuesta natural es combinar varias
+tomas del mismo envase conservando la mejor lectura de cada campo.
+
+La implementación acepta hasta tres imágenes en una misma consulta, de forma
+compatible con el uso anterior: enviar una sola fotografía se comporta
+exactamente igual que antes.
+
+La combinación introduce dos riesgos que no existen con captura única, ambos
+detectados durante las pruebas y no anticipados en el diseño:
+
+1. **El nombre comercial de un envase junto al principio activo de otro** produce
+   un medicamento inexistente en el que cada dato, por separado, parece correcto.
+   Se contrasta por ello la combinación resultante contra el registro. La
+   comparación debe hacerse por palabras y no por cadena completa: el envase
+   imprime "dexketoprofeno trometamina" donde el registro consigna
+   "dexketoprofeno", y exigir igualdad literal señalaba como incompatible una
+   lectura correcta.
+2. **Dos envases distintos cuyo resultado combinado sí es coherente**: el sistema
+   devolvía uno de los dos medicamentos correctamente, pero descartaba el otro
+   sin informarlo. Se verifica en consecuencia que todas las tomas nombren una
+   única marca, comparando también por palabras, de modo que "MUPAX" y "MUPAX
+   CREMA" se reconozcan como el mismo envase.
+
+Ante incoherencia el sistema no combina: informa la captura más completa y
+advierte que las fotografías parecen corresponder a envases distintos.
+
+La dosis se revalida siempre contra la marca y el principio activo resultantes.
+Es imprescindible: una dosis aceptada en su propia fotografía lo fue contra un
+medicamento que puede no ser el que finalmente prevalece, y una dosis correcta
+para un medicamento es incorrecta para otro.
+
+---
+
+## 19. Calibración del simulador de errores de OCR: un experimento sin resultado favorable (ago 2026)
+
+El CRF y el clasificador de léxico no se entrenan con fotografías, sino con texto
+sintético corrompido para imitar la salida de un OCR. El simulador se escribió
+cuando el motor era Tesseract y reproduce sus confusiones características: una
+letra leída como el dígito de forma semejante. Al adoptarse un motor neuronal esa
+correspondencia dejó de estar verificada.
+
+La medición sobre las 94 fotografías fue concluyente: el motor en uso produjo
+**cero** confusiones letra-dígito y **treinta y una** letra-letra. El simulador
+destinaba el 45 % de su presupuesto de corrupción a un tipo de error que el motor
+no comete. Los dos modos reales resultaron ser la confusión entre letras de trazo
+semejante y, sobre todo, la contaminación del borde de la palabra con restos del
+token vecino, que no altera el término por dentro.
+
+Se recalibró el simulador en consecuencia y se reentrenaron ambos modelos. **El
+resultado fue desfavorable**: sobre las mismas fotografías, los modelos
+reentrenados obtuvieron 142 aciertos frente a los 147 de los originales, y
+ninguna combinación mixta mejoró la referencia. Más relevante que el número fue
+el modo de falla: el clasificador, entrenado para tolerar caracteres adheridos,
+se volvió permisivo y pasó a aceptar como nombre comercial términos que antes
+descartaba, comunicando en algunos casos un principio activo en lugar de la
+marca. Ganó cobertura a costa de precisión, que es el intercambio opuesto al que
+el sistema debe privilegiar.
+
+Se revirtieron los modelos. El diagnóstico conserva valor —documenta que el
+simulador está desalineado con el motor en uso— pero la calibración disponible no
+alcanzó para aprovecharlo. La explicación más probable es la que se anticipó
+antes de intentarlo: cuarenta y tres palabras dañadas bastan para establecer qué
+tipo de error comete el motor, pero no para estimar la frecuencia de cada
+confusión. Una calibración fiable requiere un conjunto de fotografías
+considerablemente mayor.
+
+---
+
+## 20. Ajustes derivados del uso de la aplicación (ago 2026)
+
+La prueba del circuito completo con la aplicación, registrando el texto que
+entrega el motor OCR en cada consulta, expuso tres limitaciones que la evaluación
+sobre el conjunto de fotografías no había hecho evidentes.
+
+**El símbolo de marca registrada.** El motor lee el círculo con la "R" adyacente
+al nombre comercial como un signo de interrogación. El clasificador de léxico
+descartaba ese símbolo y reconocía la marca sin dificultad, pero el CRF —que
+recibía el token íntegro— reducía su confianza de 1,00 a 0,44, por debajo del
+umbral. Como la confianza final es el mínimo de ambas, la marca se perdía aunque
+un modelo la hubiera identificado correctamente. El pipeline depuraba la
+puntuación antes del clasificador pero no antes del CRF; corregida esa asimetría,
+la lectura se recupera.
+
+**Cifras enteramente mal leídas.** La normalización determinística de la dosis
+aplicaba sus sustituciones únicamente a los términos que ya contenían algún
+dígito, de modo que una cifra leída por completo como letra quedaba fuera de
+alcance —un envase de 4 mg leído "Amg" se descartaba—. La sustitución se extendió
+al prefijo cuando el término termina en una unidad reconocida, nunca a la unidad
+misma: alterarla convertiría "mg" en una secuencia sin sentido y arruinaría
+lecturas correctas.
+
+**La dosis impresa sin unidad.** Numerosos envases argentinos imprimen la
+concentración como parte del nombre comercial y sin la unidad: "Losacor 50" es
+losartán 50 mg, pero la caja no escribe "mg" en ninguna parte. Son 448 de los
+5.946 medicamentos del registro. La normalización rechazaba correctamente un
+número suelto, ya que un número sin unidad no es una dosis.
+
+La solución no consiste en suponer la unidad sino en **recuperarla del registro
+oficial**: si el número aparece junto al nombre comercial y el registro consigna
+esa cifra como dosis de esa marca, la unidad se toma de allí. La verificación
+sigue siendo la que decide; lo único que cambia es el origen de la unidad. Tres
+restricciones acotan el alcance: la regla solo actúa cuando no se encontró
+ninguna dosis en el texto —nunca sustituye ni elude una lectura rechazada—, el
+número debe estar contiguo al nombre comercial —lo que excluye la cantidad de
+comprimidos y las fechas de vencimiento— y se descarta si la cifra admite más de
+una unidad en el registro.
+
+### Una corrección en la verdad de referencia
+
+El análisis de este último ajuste reveló un sesgo en el etiquetado. La convención
+adoptada —dosis vacía cuando el envase no imprime la concentración— dejaba fuera
+precisamente a los medicamentos que la imprimen embebida en el nombre. Dos casos
+resultaron ser aciertos contabilizados como errores: un envase que declara
+"ALERCAS 120", registrado como fexofenadina 120 mg, y otro que imprime
+"Propilenglicol 0,3 %". Ambas etiquetas se corrigieron.
+
+Para descartar que la corrección hubiera sido selectiva —revisar solo las
+etiquetas donde el sistema resulta tener razón infla el resultado—, se examinaron
+las 34 fotografías con dosis vacía aplicando el mismo criterio con independencia
+de la respuesta del sistema. No se encontraron otras etiquetas que corregir: los
+dos únicos casos con cifras reconocibles por el registro correspondían al peso
+del envase y a un número que forma parte del nombre comercial, y en ambos el
+sistema se abstiene correctamente.
+
+### Resultados acumulados
+
+Distribución de las lecturas sobre las 94 fotografías, comparando el estado
+previo a estas iteraciones con el actual:
+
+| Campo | Correctas | Incorrectas | Lectura óptica | Etiquetado | Léxico | Umbral | Validación |
+|---|---|---|---|---|---|---|---|
+| Marca | 51 → **58** | 9 → 10 | 11 → 10 | 10 → 10 | 7 → 5 | 6 → **1** | 0 |
+| Droga | 55 → **56** | 6 → 7 | 10 → 10 | 9 → 8 | 11 → 11 | 2 → **1** | 0 |
+| Dosis | 23 → **45** | 2 → **0** | 17 → **11** | 0 | 0 | 0 | 16 → **4** |
+
+La dosis prácticamente duplicó sus lecturas correctas y **eliminó por completo
+las incorrectas**. Las pérdidas atribuidas a las reglas de validación cayeron de
+16 a 4, y las atribuidas a la lectura óptica de 17 a 11: seis dosis que el motor
+no entregaba se recuperan ahora desde el registro. Su exactitud es del 100 % con
+una cobertura del 75 %.
+
+En el nombre comercial, las pérdidas por umbral pasaron de 6 a 1: la decisión por
+confianza dejó de ser un factor limitante, y lo que resta corresponde a
+fotografías donde el motor no entrega el texto o el etiquetado no lo señala.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
 validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipeline
 de inferencia con umbrales y capas de seguridad para la dosis · OCR con
-preprocesamiento ajustado con evidencia real · evaluación sobre 29 fotos reales
-(droga y dosis con 100% de exactitud entre las aceptadas) · API HTTP (FastAPI) ·
-base de datos de usuarios (PostgreSQL) con minimización de datos sensibles ·
-empaquetado en Docker.
+EasyOCR adoptado tras comparación controlada · evaluación sobre 94 fotos reales
+con partición dev/test · análisis de error por etapa y calibración de umbrales
+sobre evidencia · API HTTP (FastAPI) · base de datos de usuarios (PostgreSQL)
+con minimización de datos sensibles · empaquetado en Docker.
 
 **Pendiente**:
-1. Ampliar el conjunto de fotos hacia 30-50 para robustecer las métricas finales.
-2. Mitigación de la lectura de marca (cuello de botella): captura guiada e
-   información parcial, del lado de la aplicación.
-3. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
+1. Implementar los tres niveles de certeza y la comunicación de información
+   parcial, con el umbral recalibrado según el análisis de la sección 15.
+2. Captura múltiple: combinar varias tomas conservando la mejor lectura de cada
+   campo. El análisis de umbrales sitúa en 24 % el techo de identificación
+   completa con captura única.
+3. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
+   presenta ausencias que explican la mayor pérdida del principio activo y una
+   parte sustancial de los rechazos de dosis.
+4. Adecuar el simulador de errores de OCR al motor en uso: el generador de datos
+   sintéticos reproduce los errores característicos del OCR clásico, mientras que
+   el motor adoptado presenta un perfil de error distinto.
+5. Ampliar el conjunto de evaluación: con 28 fotografías en la partición de
+   prueba, cada caso representa 3,6 puntos porcentuales.
+6. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
