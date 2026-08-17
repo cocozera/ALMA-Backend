@@ -26,11 +26,6 @@ P_MERGE = 0.015   # el OCR fusiona tokens contiguos: "500" "mg" -> "500mg"
 NOISE_LEVELS = [0.0, 0.1, 0.2, 0.3, 0.4]
 
 # Confusiones de caracteres frecuentes en OCR (sección 2.1.10 de la tesis).
-#
-# Estas son las del OCR clásico: confunde una letra con el DÍGITO de forma
-# parecida. Se conservan porque siguen siendo el modo de falla sobre la dosis
-# (normalizar_dosis revierte justamente estas), pero dejaron de ser el error
-# dominante al adoptar EasyOCR.
 OCR_CONFUSIONS = {
     "O": "0", "0": "O", "o": "0",
     "I": "1", "l": "1", "1": "l",
@@ -40,31 +35,6 @@ OCR_CONFUSIONS = {
     "G": "6",
     "Z": "2",
 }
-
-# Confusiones del OCR neuronal (EasyOCR), medidas sobre las 94 fotografías reales
-# del conjunto de evaluación: el motor no confunde letras con dígitos, sino letras
-# entre sí por semejanza de trazo ("fenilefrina" -> "fenilefpina", "tafirol" ->
-# "jafirol", "loratadina" -> "loraiadina").
-#
-# Las observaciones disponibles (43 palabras con error) alcanzan para establecer
-# el TIPO de confusión, no su frecuencia exacta; el conjunto se completa por
-# semejanza visual y no por conteo, para no ajustar el simulador a unos pocos
-# casos concretos.
-CONFUSIONES_VISUALES = {
-    "i": ["l", "j"], "l": ["i", "t"], "t": ["l", "i", "j"], "j": ["i"],
-    "a": ["o", "e"], "o": ["a", "c", "q"], "e": ["c", "o"], "c": ["e", "o"],
-    "n": ["r", "m"], "r": ["n", "p"], "m": ["rn", "n"],
-    "b": ["h", "q", "e"], "h": ["b", "n"], "q": ["g", "o"], "g": ["s", "q"],
-    "s": ["g"], "u": ["v"], "v": ["u", "y"], "f": ["t", "e"],
-    "d": ["cl"], "p": ["q", "r"], "x": ["r"],
-}
-
-# Fragmentos que el OCR pega al borde de una palabra al partir mal la línea. Es
-# el error MÁS frecuente de EasyOCR sobre las fotos reales ("mupax" -> "mupaxs",
-# "forte" -> "tforte", "oravil" -> "oravilecb", "acetilcisteína" ->
-# "n-acetilcisteína"): no altera la palabra por dentro, la contamina por fuera
-# con restos del token vecino.
-CONTAMINACION_BORDE = ["s", "t", "l", "i", "o", "a", "-", "n", "cb", "ec", "r"]
 
 JUNK_TOKENS = ["|", "~", "®", "™", "*", "•", "—", "]", "((", "^"]
 
@@ -87,36 +57,20 @@ def tokenize(text: str) -> list[str]:
 
 def corrupt_token(token: str, rng: random.Random) -> str:
     # Aplica una corrupción típica de OCR a un token.
-    #
-    # El reparto entre modos refleja lo observado con EasyOCR sobre las fotos
-    # reales: predominan la contaminación del borde y la confusión entre letras
-    # de trazo parecido, mientras que la confusión letra-dígito del OCR clásico
-    # pasó a ser minoritaria (no se registró ninguna en las 94 fotografías, pero
-    # se conserva con peso bajo porque es el modo de falla sobre la dosis).
     mode = rng.random()
     chars = list(token)
-    if mode < 0.25:  # contaminación del borde con restos del token vecino
-        fragmento = rng.choice(CONTAMINACION_BORDE)
-        return fragmento + token if rng.random() < 0.4 else token + fragmento
-    if mode < 0.50:  # confusión entre letras de trazo semejante
-        candidates = [i for i, c in enumerate(chars) if c.lower() in CONFUSIONES_VISUALES]
-        if candidates:
-            i = rng.choice(candidates)
-            reemplazo = rng.choice(CONFUSIONES_VISUALES[chars[i].lower()])
-            chars[i] = reemplazo.upper() if chars[i].isupper() else reemplazo
-        return "".join(chars)
-    if mode < 0.60:  # confusión letra-dígito (OCR clásico; sostiene la dosis)
+    if mode < 0.45:  # confusión de caracteres (O->0, l->1, ...)
         candidates = [i for i, c in enumerate(chars) if c in OCR_CONFUSIONS]
         if candidates:
             i = rng.choice(candidates)
             chars[i] = OCR_CONFUSIONS[chars[i]]
         return "".join(chars)
-    if mode < 0.75:  # pérdida de tildes
+    if mode < 0.65:  # pérdida de tildes
         return strip_accents(token)
-    if mode < 0.85 and len(chars) > 3:  # pérdida de un carácter
+    if mode < 0.80 and len(chars) > 3:  # pérdida de un carácter
         del chars[rng.randrange(len(chars))]
         return "".join(chars)
-    if mode < 0.93:  # alteración de mayúsculas
+    if mode < 0.90:  # alteración de mayúsculas
         return token.swapcase() if rng.random() < 0.3 else token.lower()
     if len(chars) > 2:  # duplicación de un carácter
         i = rng.randrange(len(chars))
