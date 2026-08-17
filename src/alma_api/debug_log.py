@@ -21,7 +21,7 @@ from alma_model.pipeline import Identificacion
 ACTIVO = os.getenv("ALMA_DEBUG_LOG") == "1"
 
 _ROOT = Path(__file__).resolve().parents[2]
-_ARCHIVO = _ROOT / "data" / "debug" / "escaneos.jsonl"
+ARCHIVO = _ROOT / "data" / "debug" / "escaneos.jsonl"
 
 
 def _campo(campo) -> dict | None:
@@ -57,8 +57,8 @@ def registrar(texto_ocr: str, confianza_ocr: float, ident: Identificacion) -> No
     print(f"[DEBUG escaneo] OCR crudo: {texto_ocr!r}")
     print(f"[DEBUG escaneo] resultado: {registro['resultado']}")
     try:
-        _ARCHIVO.parent.mkdir(parents=True, exist_ok=True)
-        with open(_ARCHIVO, "a", encoding="utf-8") as f:
+        ARCHIVO.parent.mkdir(parents=True, exist_ok=True)
+        with open(ARCHIVO, "a", encoding="utf-8") as f:
             f.write(json.dumps(registro, ensure_ascii=False) + "\n")
     except OSError as e:
         print(f"[DEBUG escaneo] no se pudo guardar: {e}")
@@ -66,7 +66,7 @@ def registrar(texto_ocr: str, confianza_ocr: float, ident: Identificacion) -> No
 
 def leer_ultimos(n: int = 50) -> list[dict]:
     # Devuelve los últimos n escaneos guardados (para el endpoint de revisión).
-    if not _ARCHIVO.exists():
+    if not ARCHIVO.exists():
         return []
-    lineas = _ARCHIVO.read_text(encoding="utf-8").splitlines()
+    lineas = ARCHIVO.read_text(encoding="utf-8").splitlines()
     return [json.loads(l) for l in lineas[-n:]]

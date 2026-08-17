@@ -6,8 +6,12 @@
 # antes de servir el primer request.
 set -e
 
-echo "Aplicando migraciones..."
-alembic upgrade head
+if [ "${ALMA_PERSISTIR:-1}" = "0" ]; then
+    echo "ALMA_PERSISTIR=0: modo sin persistencia, no se aplican migraciones."
+else
+    echo "Aplicando migraciones..."
+    alembic upgrade head
+fi
 
 echo "Iniciando la API..."
 exec uvicorn alma_api.main:app --host 0.0.0.0 --port 8000

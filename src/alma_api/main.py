@@ -9,6 +9,7 @@ import numpy as np
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from alma_api import debug_log
@@ -17,7 +18,7 @@ from alma_api.routers import auth as auth_router
 from alma_api.routers import usuario as usuario_router
 from alma_db import escaneos as repo_escaneos
 from alma_db import models
-from alma_db.database import get_db, verificar_esquema
+from alma_db.database import PERSISTIR, get_db, verificar_esquema
 from alma_model.pipeline import (
     Campo, Identificacion, UMBRAL_DEFAULT, _modelos, fusionar,
 )
@@ -32,7 +33,16 @@ async def lifespan(app: FastAPI):
     # El esquema lo gestiona Alembic (alembic upgrade head). Acá solo se
     # comprueba que la base esté al día, para fallar al arrancar con un mensaje
     # claro y no en el primer request.
-    verificar_esquema()
+    if PERSISTIR:
+        verificar_esquema()
+    else:
+        # Se avisa fuerte: si no, es fácil pasar una tarde probando y descubrir
+        # después que ningún escaneo quedó registrado.
+        print("[ALMA] ALMA_PERSISTIR=0 — modo sin persistencia: no se escribe "
+              "nada en la base y los endpoints de cuenta responden 503.")
+    if debug_log.ACTIVO:
+        print(f"[ALMA] ALMA_DEBUG_LOG=1 — registro de diagnóstico activo en "
+              f"{debug_log.ARCHIVO}. Desactivarlo antes de producción.")
     yield
 
 
@@ -127,11 +137,15 @@ class Respuesta(BaseModel):
 @app.get("/salud", summary="Estado del servicio")
 def salud() -> dict:
     # Verifica que los modelos estén cargados y el servicio operativo.
+    # Informa además en qué modo corre: la app puede así avisar que las cuentas
+    # no están disponibles antes de mostrar una pantalla de login que fallaría.
     m = _modelos()
     return {
         "estado": "ok",
         "clases_clasificador": len(m["clases"]),
         "umbral_default": UMBRAL_DEFAULT,
+        "persistencia": PERSISTIR,
+        "registro_debug": debug_log.ACTIVO,
     }
 
 
@@ -153,7 +167,7 @@ async def identificar_endpoint(
         "Por defecto desactivado: EasyOCR rinde mejor con la foto a color.",
     ),
     usuario: models.Usuario | None = Depends(usuario_opcional),
-    db: Session = Depends(get_db),
+    db: Session | None = Depends(get_db),
 ) -> Respuesta:
     # Recibe una o varias fotos de una caja y devuelve la identificación.
     if len(imagen) > MAX_IMAGENES:
@@ -198,11 +212,21 @@ async def identificar_endpoint(
 
     # Si hay usuario autenticado, se guarda solo el resultado estructurado.
     # La imagen y el texto OCR crudo NO se persisten (dato de salud sensible).
-    if usuario is not None:
-        repo_escaneos.registrar(
-            db, usuario.id, ident, cantidad_imagenes=len(imagen)
-        )
-        db.commit()
+    # Sin token la consulta es anónima y no deja rastro; con ALMA_PERSISTIR=0
+    # tampoco se guarda nada aunque haya sesión (db llega en None).
+    if usuario is not None and db is not None:
+        try:
+            repo_escaneos.registrar(
+                db, usuario.id, ident, cantidad_imagenes=len(imagen)
+            )
+            db.commit()
+        except SQLAlchemyError as e:
+            # El historial es secundario: la identificación ya está hecha y es lo
+            # que el usuario necesita escuchar. Un problema al registrarla no
+            # puede costarle el resultado, así que se avisa y se sigue.
+            db.rollback()
+            print(f"[ALMA] no se pudo guardar el escaneo del usuario "
+                  f"{usuario.id}: {e}")
 
     return Respuesta.desde(ident, texto, conf_ocr)
 
