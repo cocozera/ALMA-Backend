@@ -243,6 +243,31 @@ class Identificacion:
         return "parcial" if leidos else "insuficiente"
 
     @property
+    def estado(self) -> str:
+        # Los dos ejes (cuánto se leyó y con cuánta certeza) resumidos en una
+        # sola clave, para que la app elija cómo presentar el resultado sin
+        # tener que recombinarlos ni interpretar el texto de `titulo_estado`.
+        nivel = self.nivel
+        if nivel == "insuficiente":
+            return "ilegible"
+        if nivel == "parcial":
+            return "incompleto"
+        return "reconocido" if self.confiable else "sin_confirmar"
+
+    @property
+    def titulo_estado(self) -> str:
+        # Rótulo corto del resultado, para encabezar la pantalla. Vive acá por
+        # la misma razón que `mensaje`: la redacción de lo que se puede afirmar
+        # y lo que no es la parte con riesgo sanitario, y conviene en un solo
+        # lugar en vez de repetida en cada cliente.
+        return {
+            "reconocido": "Medicamento reconocido",
+            "sin_confirmar": "Reconocido, sin confirmar",
+            "incompleto": "Lectura incompleta",
+            "ilegible": "No pude leer el envase",
+        }[self.estado]
+
+    @property
     def mensaje(self) -> str:
         # Texto sugerido para verbalizar, compuesto con reglas fijas.
         return _componer_mensaje(self)

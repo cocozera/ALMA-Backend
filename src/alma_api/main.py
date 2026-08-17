@@ -102,6 +102,10 @@ class Respuesta(BaseModel):
     # que no se pudo leer).
     confiable: bool  # True solo si no hubo alertas NI advertencias
     nivel: str  # "completo" | "parcial" | "insuficiente": cuánto se pudo leer
+    # Los dos ejes anteriores resumidos, para que la app no los recombine:
+    # "reconocido" | "sin_confirmar" | "incompleto" | "ilegible".
+    estado: str
+    titulo_estado: str  # rótulo corto del resultado, para encabezar la pantalla
     mensaje: str  # frase lista para verbalizar (ver nota abajo)
     marca: CampoResp | None
     droga: CampoResp | None
@@ -121,6 +125,8 @@ class Respuesta(BaseModel):
         return cls(
             confiable=ident.confiable,
             nivel=ident.nivel,
+            estado=ident.estado,
+            titulo_estado=ident.titulo_estado,
             mensaje=ident.mensaje,
             marca=CampoResp.desde(ident.marca),
             droga=CampoResp.desde(ident.droga),
