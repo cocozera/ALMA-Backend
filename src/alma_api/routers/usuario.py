@@ -6,9 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from alma_api.dependencias import usuario_actual
+from alma_api.dependencias import requiere_db, usuario_actual
 from alma_db import models, schemas
-from alma_db.database import get_db
 
 router = APIRouter(prefix="/usuario", tags=["usuario"])
 
@@ -21,7 +20,7 @@ def perfil(usuario: models.Usuario = Depends(usuario_actual)):
 @router.delete("/cuenta", status_code=204, summary="Borrar la cuenta y todos sus datos")
 def borrar_cuenta(
     usuario: models.Usuario = Depends(usuario_actual),
-    db: Session = Depends(get_db),
+    db: Session = Depends(requiere_db),
 ):
     # Derecho de supresión (Ley 25.326). El borrado en cascada está definido en
     # la propia base (ON DELETE CASCADE) y no solo en el ORM: los escaneos y sus
@@ -37,7 +36,7 @@ def borrar_cuenta(
             summary="Historial de identificaciones")
 def listar_escaneos(
     usuario: models.Usuario = Depends(usuario_actual),
-    db: Session = Depends(get_db),
+    db: Session = Depends(requiere_db),
     limite: int = Query(50, ge=1, le=200),
 ):
     escaneos = db.scalars(
@@ -53,7 +52,7 @@ def listar_escaneos(
 def borrar_escaneo(
     item_id: int,
     usuario: models.Usuario = Depends(usuario_actual),
-    db: Session = Depends(get_db),
+    db: Session = Depends(requiere_db),
 ):
     item = db.get(models.Escaneo, item_id)
     if item is None or item.usuario_id != usuario.id:
@@ -65,7 +64,7 @@ def borrar_escaneo(
 @router.delete("/escaneos", status_code=204, summary="Vaciar el historial")
 def vaciar_escaneos(
     usuario: models.Usuario = Depends(usuario_actual),
-    db: Session = Depends(get_db),
+    db: Session = Depends(requiere_db),
 ):
     db.execute(delete(models.Escaneo).where(models.Escaneo.usuario_id == usuario.id))
     db.commit()

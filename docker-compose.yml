@@ -27,6 +27,8 @@ services:
       DATABASE_URL: postgresql+psycopg2://alma:alma@db:5432/alma
       # En producción, definir un valor secreto y aleatorio:
       ALMA_SECRET_KEY: ${ALMA_SECRET_KEY:-dev-secret-cambiar-en-produccion}
+      # ALMA_PERSISTIR=0 levanta la API sin escribir nada en la base (pruebas).
+      ALMA_PERSISTIR: ${ALMA_PERSISTIR:-1}
     depends_on:
       db:
         condition: service_healthy

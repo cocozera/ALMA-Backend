@@ -1002,6 +1002,88 @@ fotografías donde el motor no entrega el texto o el etiquetado no lo señala.
 
 ---
 
+## 21. La base de datos en el flujo real (16-ago-2026)
+
+Hasta esta iteración la base de datos existía y estaba verificada, pero el uso
+cotidiano del sistema no pasaba por ella: las pruebas con la aplicación se
+seguían diagnosticando con un registro auxiliar en disco, y las identificaciones
+no quedaban asociadas a ninguna cuenta. Con la integración del frontend en marcha
+correspondía poner la base en servicio y ejercitar el recorrido completo
+—registro, inicio de sesión, identificación autenticada, consulta del
+historial— contra el motor real.
+
+### Dos registros con propósitos distintos
+
+El sistema conserva dos formas de registro que conviene no confundir, porque
+responden a necesidades opuestas.
+
+La **base de datos** guarda lo que le pertenece a la persona usuaria: sus
+identificaciones anteriores. Guarda el resultado estructurado y nada más. No
+existe columna alguna para la imagen ni para el texto
+entregado por el motor óptico, de modo que la minimización de datos sensibles
+(Ley 25.326) es estructural y no depende de recordar aplicarla.
+
+El **registro de diagnóstico** en disco, en cambio, conserva el texto crudo del
+motor óptico junto al resultado, y es la herramienta con la que se ajusta el
+sistema: cuando un envase no se identifica, la explicación casi siempre está en
+lo que el motor entregó. Permanece desactivado salvo que se lo habilite de forma
+explícita, y debe retirarse antes de cualquier despliegue real.
+
+Los dos registros funcionan de manera independiente. La decisión de conservarlos
+separados obedece a que persiguen fines distintos: uno es un dato del usuario, el
+otro es instrumental al desarrollo y tiene fecha de vencimiento.
+
+### Un modo de ejecución sin escritura
+
+Probar con fotografías de ensayo deja registros que no corresponden a un uso
+real y contaminan tanto el historial como cualquier medición posterior. Se
+incorporó por eso un modo de ejecución en el que la aplicación **no escribe nada
+en la base**: la identificación responde exactamente igual, y los recorridos que
+carecen de sentido sin base —cuentas e historial— responden con el código de
+estado que corresponde a un servicio no disponible, informando el motivo.
+
+El modo no requiere que el motor de base de datos esté siquiera levantado, lo que
+permite ejecutar el backend en un equipo sin instalación de PostgreSQL, por
+ejemplo para una demostración. El estado en que corre el servicio se publica en
+el recorrido de salud, de manera que la aplicación puede consultarlo al iniciar y
+adaptar lo que ofrece.
+
+### Robustez del guardado
+
+El guardado de una identificación se aisló del resultado que se devuelve. Un
+fallo al registrar el escaneo no puede costarle a la persona la identificación ya
+realizada: la operación se revierte, se deja constancia del problema y la
+respuesta se entrega igual. El criterio es coherente con el resto del sistema —el
+dato que la persona necesita escuchar tiene prioridad sobre el registro
+administrativo de que lo escuchó.
+
+### Verificación
+
+Se ejercitó el recorrido completo contra PostgreSQL: creación de cuenta, inicio
+de sesión con el correo escrito en mayúsculas —que debe resolver a la misma
+cuenta—, identificación autenticada de una fotografía real, comprobación por
+consulta directa a la base de que el escaneo quedó registrado con una fila por
+campo y su confianza, lectura del historial por la interfaz, combinación de dos
+tomas registrando cuántas se usaron, y borrado de la cuenta con la eliminación en
+cascada de todo lo asociado. En el modo sin escritura se repitieron las mismas
+operaciones comprobando que los conteos de la base permanecían inalterados y que
+el registro de diagnóstico sí continuaba funcionando.
+
+### Una tabla que sobraba
+
+La revisión del modelo a la luz de los requerimientos dejó ver que la tabla de
+medicamentos guardados —la función "mis medicamentos"— no respondía a ningún
+requerimiento del proyecto ni a ninguna pantalla de las diseñadas: se había
+incorporado por analogía con lo que suelen ofrecer las aplicaciones, no por una
+necesidad relevada. Se eliminó junto con sus tres recorridos de la interfaz.
+
+La decisión merece registrarse porque el criterio vale más que el caso: en un
+sistema que maneja datos de salud, cada tabla que se conserva sin uso es
+superficie de exposición y obligación de custodia sin contrapartida. La función
+puede reponerse más adelante si aparece el requerimiento que la justifique.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y
@@ -1012,18 +1094,20 @@ con partición dev/test · análisis de error por etapa y calibración de umbral
 sobre evidencia · API HTTP (FastAPI) · base de datos de usuarios (PostgreSQL)
 con minimización de datos sensibles · empaquetado en Docker.
 
+Los tres niveles de certeza, la comunicación de información parcial y la
+combinación de varias tomas (secciones 16 a 18) quedaron implementados, y la base
+de datos está en servicio dentro del recorrido real (sección 21).
+
 **Pendiente**:
-1. Implementar los tres niveles de certeza y la comunicación de información
-   parcial, con el umbral recalibrado según el análisis de la sección 15.
-2. Captura múltiple: combinar varias tomas conservando la mejor lectura de cada
-   campo. El análisis de umbrales sitúa en 24 % el techo de identificación
-   completa con captura única.
-3. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
+1. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
    presenta ausencias que explican la mayor pérdida del principio activo y una
    parte sustancial de los rechazos de dosis.
-4. Adecuar el simulador de errores de OCR al motor en uso: el generador de datos
+2. Adecuar el simulador de errores de OCR al motor en uso: el generador de datos
    sintéticos reproduce los errores característicos del OCR clásico, mientras que
-   el motor adoptado presenta un perfil de error distinto.
-5. Ampliar el conjunto de evaluación: con 28 fotografías en la partición de
+   el motor adoptado presenta un perfil de error distinto. Un primer intento
+   (sección 19) no mejoró los resultados y fue revertido.
+3. Ampliar el conjunto de evaluación: con 28 fotografías en la partición de
    prueba, cada caso representa 3,6 puntos porcentuales.
-6. Integración con la app Flutter (captura asistida + TTS) — a cargo del equipo.
+4. Integración con la app Flutter (captura asistida + TTS) — en curso.
+5. Retirar el registro de diagnóstico en disco antes de cualquier despliegue
+   real (sección 21).

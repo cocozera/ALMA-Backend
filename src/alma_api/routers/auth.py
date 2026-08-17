@@ -6,15 +6,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from alma_api.dependencias import requiere_db
 from alma_db import models, schemas
 from alma_db.auth import crear_token, hash_password, verificar_password
-from alma_db.database import get_db
 
 router = APIRouter(prefix="/auth", tags=["autenticación"])
 
 
 @router.post("/registro", response_model=schemas.TokenResp, summary="Crear cuenta")
-def registro(datos: schemas.RegistroReq, db: Session = Depends(get_db)):
+def registro(datos: schemas.RegistroReq, db: Session = Depends(requiere_db)):
     existe = db.scalar(select(models.Usuario).where(models.Usuario.email == datos.email))
     if existe:
         raise HTTPException(status_code=409, detail="Ese email ya está registrado")
@@ -31,7 +31,7 @@ def registro(datos: schemas.RegistroReq, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=schemas.TokenResp, summary="Iniciar sesión")
-def login(datos: schemas.LoginReq, db: Session = Depends(get_db)):
+def login(datos: schemas.LoginReq, db: Session = Depends(requiere_db)):
     usuario = db.scalar(select(models.Usuario).where(models.Usuario.email == datos.email))
     if usuario is None or not verificar_password(datos.password, usuario.password_hash):
         raise HTTPException(status_code=401, detail="Email o contraseña incorrectos")

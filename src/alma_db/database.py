@@ -21,6 +21,16 @@ if not DATABASE_URL.startswith("postgresql"):
         f"ALMA requiere PostgreSQL; DATABASE_URL apunta a '{DATABASE_URL.split(':')[0]}'."
     )
 
+# Interruptor de persistencia. Con ALMA_PERSISTIR=0 la API funciona igual pero no
+# escribe NADA en la base: sirve para probar con fotos de ensayo sin ensuciar los
+# datos reales, y para levantar el backend en una máquina que no tenga PostgreSQL
+# (una demostración, por ejemplo). En ese modo la identificación responde normal
+# y los endpoints de cuenta contestan 503 con el motivo.
+#
+# Es independiente de ALMA_DEBUG_LOG: el registro de diagnóstico en disco tiene su
+# propio interruptor y sigue funcionando aunque la persistencia esté apagada.
+PERSISTIR = os.getenv("ALMA_PERSISTIR", "1").strip().lower() not in ("0", "false", "no")
+
 # pool_pre_ping descarta conexiones muertas antes de usarlas (el contenedor de la
 # base puede reiniciarse sin que la API se entere).
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
@@ -33,6 +43,13 @@ class Base(DeclarativeBase):
 
 def get_db():
     # Dependencia de FastAPI: entrega una sesión y la cierra al terminar.
+    #
+    # Sin persistencia entrega None y ni siquiera abre la conexión: los endpoints
+    # que pueden trabajar sin base (identificar) siguen respondiendo, y los que la
+    # necesitan usan `requiere_db` para devolver 503 en vez de romper.
+    if not PERSISTIR:
+        yield None
+        return
     db = SessionLocal()
     try:
         yield db
