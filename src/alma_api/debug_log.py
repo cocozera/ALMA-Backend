@@ -31,6 +31,7 @@ def _campo(campo) -> dict | None:
         "valor": campo.valor,
         "confianza": round(campo.confianza, 4),
         "texto_ocr": campo.texto_ocr,
+        "verificado": campo.verificado,
     }
 
 
@@ -50,6 +51,7 @@ def registrar(texto_ocr: str, confianza_ocr: float, ident: Identificacion) -> No
             "droga": _campo(ident.droga),
             "dosis": _campo(ident.dosis),
             "alertas": ident.alertas,
+            "advertencias": ident.advertencias,
         },
     }
     print(f"[DEBUG escaneo] OCR crudo: {texto_ocr!r}")
