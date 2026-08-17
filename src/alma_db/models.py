@@ -1,11 +1,12 @@
 # Modelos ORM de la base de datos de ALMA (PostgreSQL).
 #
-# Datos de usuario únicamente: usuarios, escaneos, escaneo_campos y guardados.
-# El catálogo oficial de medicamentos (Vademécum Nacional + PAMI)
-# NO vive acá: sigue siendo un CSV leído en memoria por el pipeline de
-# identificación (src/alma_model/pipeline.py), sin pasar por la base. Decisión
-# de Ramiro: mantener una única fuente de verdad para el catálogo y evitar la
-# complejidad de sincronizar dos copias del mismo dato.
+# Datos de usuario únicamente: usuarios, escaneos y escaneo_campos.
+#
+# El catálogo oficial de medicamentos (Vademécum Nacional + PAMI) NO vive acá:
+# sigue siendo un CSV leído en memoria por el pipeline de identificación
+# (src/alma_model/pipeline.py), sin pasar por la base. Decisión de Ramiro:
+# mantener una única fuente de verdad para el catálogo y evitar la complejidad
+# de sincronizar dos copias del mismo dato.
 #
 # PRIVACIDAD (Ley 25.326, dato de salud sensible): no existe ninguna columna
 # para la imagen ni para el texto OCR crudo. Es una decisión estructural, no una
@@ -59,9 +60,6 @@ class Usuario(Base):
     )
 
     escaneos: Mapped[list["Escaneo"]] = relationship(
-        back_populates="usuario", cascade="all, delete-orphan"
-    )
-    guardados: Mapped[list["Guardado"]] = relationship(
         back_populates="usuario", cascade="all, delete-orphan"
     )
 
@@ -134,42 +132,6 @@ class EscaneoCampo(Base):
             "confianza >= 0 AND confianza <= 1", name="ck_escaneo_campo_confianza"
         ),
         UniqueConstraint("escaneo_id", "tipo", name="uq_escaneo_campo"),
-    )
-
-
-class Guardado(Base):
-    # Medicamento que el usuario guarda para acceso rápido ("mis medicamentos").
-    # Guarda el texto tal como se identificó o se ingresó a mano; no hay vínculo
-    # a un catálogo relacional (ver nota de cabecera).
-
-    __tablename__ = "guardados"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    usuario_id: Mapped[int] = mapped_column(
-        ForeignKey("usuarios.id", ondelete="CASCADE"), index=True
-    )
-    marca: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    droga: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    dosis: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    usuario: Mapped["Usuario"] = relationship(back_populates="guardados")
-
-    __table_args__ = (
-        # Sin esto el mismo medicamento se puede guardar tantas veces como se
-        # toque el botón. NULLS NOT DISTINCT porque los tres campos son opcionales
-        # y un guardado sin dosis debe chocar con otro sin dosis.
-        UniqueConstraint(
-            "usuario_id", "marca", "droga", "dosis",
-            name="uq_guardado_usuario_medicamento",
-            postgresql_nulls_not_distinct=True,
-        ),
-        CheckConstraint(
-            "marca IS NOT NULL OR droga IS NOT NULL",
-            name="ck_guardado_no_vacio",
-        ),
     )
 
 
