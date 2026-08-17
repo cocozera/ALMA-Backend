@@ -26,7 +26,7 @@ flowchart TB
         csv[("Dataset maestro (CSV)<br/>Vademécum + PAMI<br/>5.946 medicamentos<br/>(leído en memoria)")]
     end
 
-    userdb[("PostgreSQL<br/>usuarios · escaneos<br/>escaneo_campos · guardados<br/>(sin imágenes ni OCR)")]
+    userdb[("PostgreSQL<br/>usuarios · escaneos<br/>escaneo_campos<br/>(sin imágenes ni OCR)")]
 
     cam -->|"foto (HTTP)"| api
     api --> prep --> ocr --> crf --> clf --> val
@@ -42,8 +42,8 @@ Los dos almacenes tienen roles separados y no se mezclan:
 - El **dataset maestro** es un CSV que el pipeline carga en memoria. Es la única
   fuente de verdad del catálogo y se consulta en la ruta caliente de cada
   identificación (decenas de búsquedas por foto), por lo que no pasa por la base.
-- **PostgreSQL** guarda solo lo transaccional: cuentas, historial de escaneos y
-  medicamentos guardados.
+- **PostgreSQL** guarda solo lo transaccional: cuentas y el historial de
+  identificaciones del usuario.
 
 Nota de privacidad: la base de datos **no almacena las imágenes ni el texto
 crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
@@ -102,9 +102,10 @@ la base por cada palabra candidata.
 El esquema completo, con su diagrama entidad-relación y la justificación de cada
 decisión, está en **[modelo-datos.md](modelo-datos.md)**. En resumen:
 
-- Cuatro tablas, todas de datos de usuario: `usuarios`, `escaneos`,
-  `escaneo_campos` y `guardados`. Las preferencias de accesibilidad quedaron
-  postergadas para una iteración futura.
+- Tres tablas, todas de datos de usuario: `usuarios`, `escaneos` y
+  `escaneo_campos`. Se descartó la tabla de medicamentos guardados (no
+  correspondía a ningún requerimiento) y las preferencias de accesibilidad
+  quedaron postergadas para una iteración futura.
 - El **catálogo de medicamentos no está en la base**: sigue siendo el CSV maestro
   leído en memoria por el pipeline (ver la sección anterior).
 - El resultado de cada identificación se descompone en una fila por campo
@@ -114,7 +115,9 @@ decisión, está en **[modelo-datos.md](modelo-datos.md)**. En resumen:
   el contenedor.
 
 Nótese la ausencia deliberada de columnas para imágenes o texto OCR: la
-minimización de datos sensibles es estructural.
+minimización de datos sensibles es estructural. La recolección de lecturas reales
+para mejorar el modelo se hace por fuera de la base, en un archivo desactivado
+por defecto (ver modelo-datos.md).
 
 ## Componentes del backend (código)
 

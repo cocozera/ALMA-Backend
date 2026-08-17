@@ -92,16 +92,3 @@ class EscaneoResp(BaseModel):
         )
 
 
-# --- Medicamentos guardados ---
-
-class GuardadoReq(BaseModel):
-    marca: str | None = Field(None, max_length=200)
-    droga: str | None = Field(None, max_length=200)
-    dosis: str | None = Field(None, max_length=100)
-
-
-class GuardadoResp(GuardadoReq):
-    id: int
-    creado_en: datetime
-
-    model_config = {"from_attributes": True}
