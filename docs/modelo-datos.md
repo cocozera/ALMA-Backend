@@ -90,6 +90,9 @@ erDiagram
         string nivel "completo | parcial | insuficiente"
         bool confiable
         smallint cantidad_imagenes
+        text texto_ocr "texto crudo del OCR"
+        timestamptz reportado_en "null si nadie reportó"
+        string reporte_campo "marca | droga | dosis | todo"
     }
     ESCANEO_CAMPOS {
         int id PK
@@ -138,12 +141,78 @@ campo booleano `escaneo_campos.verificado`.
 - **`CHECK`** sobre los conjuntos cerrados (`nivel`, `tipo`), sobre el rango de
   `confianza` (0 a 1) y sobre el email en minúsculas.
 
-### Lo que el esquema deliberadamente no puede almacenar
+### La imagen no se almacena; el texto del OCR sí
 
-No existe ninguna columna para la imagen ni para el texto OCR crudo. Al tratarse
-de datos de salud (Ley 25.326), la protección es estructural y no una convención
-de programación: aunque el código quisiera guardarlos, no hay dónde. La imagen
-se procesa en memoria y se descarta.
+**La imagen nunca se persiste.** No existe ninguna columna donde ponerla: se
+decodifica en memoria, se procesa y se descarta. Esa protección sigue siendo
+estructural.
+
+**El texto crudo del OCR sí se guarda**, en `escaneos.texto_ocr`. Es una decisión
+tomada con conocimiento de su costo y conviene explicitarla, porque revierte lo
+que sostenía una versión anterior de este documento.
+
+El motivo es el reporte de error del usuario. Sin el texto que leyó el OCR, un
+reporte dice *que* la identificación falló pero no *por qué*, y no habilita
+ninguna corrección. La evidencia es concreta: las tres fallas detectadas en la
+primera prueba con la aplicación real —el símbolo `®` pegado a la marca que
+hundía la confianza del CRF, `"4mg"` leído como `"Amg"`, y LOSACOR sin unidad
+impresa— se diagnosticaron leyendo exactamente ese texto, y su corrección subió
+los aciertos de 147 a 150 sobre el conjunto de evaluación. Un contador de fallas
+sin el texto no habría permitido ninguna de las tres.
+
+El costo asumido: ese texto es dato de salud sensible y puede contener el nombre
+impreso del paciente cuando el envase lleva etiqueta de farmacia. Las medidas que
+lo acotan son tres:
+
+- **Solo con sesión.** La identificación anónima no persiste nada.
+- **Desactivable por completo.** Con `ALMA_PERSISTIR=0` no se escribe en la base.
+- **Borrable por el titular.** `DELETE /usuario/cuenta` elimina en cascada los
+  escaneos y su texto, garantizado por la propia base (Ley 25.326, derecho de
+  supresión).
+
+Queda pendiente definir un plazo de retención: la minimización de datos no es
+solo no guardar de más, también es no guardar para siempre.
+
+### El reporte del usuario es la única verdad de campo
+
+Las métricas del modelo se miden en laboratorio, sobre 94 envases con verdad
+conocida. En uso real no existe esa verdad: nadie sabe si la identificación fue
+correcta, y menos que nadie el sistema. El usuario sí lo sabe —conoce su
+medicación aunque no pueda leer la caja— y el reporte es el único canal por el
+que esa información puede entrar.
+
+Se modela con dos columnas en `escaneos` en vez de una tabla aparte: la relación
+es 1 a 1 con el escaneo y no hay historial de reportes que conservar.
+
+- `reportado_en` — cuándo se reportó; nulo mientras nadie lo haga.
+- `reporte_campo` — qué dato estuvo mal (`marca`, `droga`, `dosis` o `todo`).
+  Es un conjunto cerrado con `CHECK`, no texto libre: dirige el diagnóstico hacia
+  el componente responsable (marca y droga apuntan al CRF o al clasificador de
+  léxico; dosis, a las reglas de validación) y evita que la persona escriba datos
+  de su medicación en un campo abierto.
+
+Un `CHECK` adicional obliga a que las dos columnas viajen juntas: un escaneo con
+fecha de reporte pero sin campo señalado sería un registro imposible de
+interpretar.
+
+**Advertencia metodológica.** La tasa de reportes es una **cota inferior** del
+error, no la tasa de error. Que un escaneo no esté reportado no prueba que
+estuviera bien: la persona pudo no molestarse, o —siendo el usuario ciego— pudo
+no enterarse de que el dato era incorrecto. Sirve para priorizar qué corregir, no
+para afirmar un porcentaje de acierto; esa cifra sigue viniendo del conjunto de
+evaluación con verdad conocida.
+
+## Métricas de uso real
+
+`GET /metricas` agrega lo que la aplicación ya registra y responde la pregunta
+que el laboratorio no puede: qué pasa cuando el sistema lo usa una persona, con
+su envase y su luz. Devuelve la distribución de `nivel`, el porcentaje de
+resultados confiables, la cobertura y confianza media de cada campo, cuántas
+fotos hacen falta en promedio para llegar a `completo` y el desglose de reportes.
+
+No hay tablas nuevas detrás: todo sale de `escaneos` y `escaneo_campos`. Y todo
+lo que devuelve es agregado —cuentas y promedios—, sin exponer ninguna fila ni
+identificar a ningún usuario.
 
 ## Operación
 

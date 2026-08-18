@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
@@ -75,6 +77,11 @@ class EscaneoResp(BaseModel):
     droga: str | None
     dosis: str | None
     campos: list[EscaneoCampoResp]
+    # Texto crudo del OCR: sirve para diagnosticar un escaneo reportado.
+    texto_ocr: str | None
+    # Nulos mientras el usuario no haya reportado el escaneo como incorrecto.
+    reportado_en: datetime | None
+    reporte_campo: str | None
 
     @classmethod
     def desde(cls, escaneo) -> "EscaneoResp":
@@ -89,6 +96,16 @@ class EscaneoResp(BaseModel):
             droga=por_tipo.get("droga"),
             dosis=por_tipo.get("dosis"),
             campos=[EscaneoCampoResp.model_validate(c) for c in escaneo.campos],
+            texto_ocr=escaneo.texto_ocr,
+            reportado_en=escaneo.reportado_en,
+            reporte_campo=escaneo.reporte_campo,
         )
 
 
+# --- Reporte de un escaneo incorrecto ---
+
+class ReporteReq(BaseModel):
+    # Qué dato señala el usuario como equivocado. Es un conjunto cerrado y no
+    # texto libre: dirige el diagnóstico sin abrir la puerta a que la persona
+    # escriba datos de su medicación.
+    campo: Literal["marca", "droga", "dosis", "todo"]
