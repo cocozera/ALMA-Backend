@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -58,6 +60,46 @@ def borrar_escaneo(
     if item is None or item.usuario_id != usuario.id:
         raise HTTPException(status_code=404, detail="No encontrado")
     db.delete(item)  # los campos se borran en cascada
+    db.commit()
+
+
+@router.post("/escaneos/{item_id}/reporte", status_code=204,
+             summary="Reportar que un escaneo estuvo mal")
+def reportar_escaneo(
+    item_id: int,
+    datos: schemas.ReporteReq,
+    usuario: models.Usuario = Depends(usuario_actual),
+    db: Session = Depends(requiere_db),
+):
+    # El usuario avisa que la identificación fue incorrecta y en qué dato. Es la
+    # única fuente de verdad de campo que tiene el sistema: sobre fotos reales no
+    # hay etiqueta salvo que la persona la aporte.
+    #
+    # Es idempotente a propósito: volver a reportar el mismo escaneo actualiza el
+    # campo señalado en vez de fallar. Tocar dos veces el botón no es un error del
+    # usuario y no debería devolver uno.
+    item = db.get(models.Escaneo, item_id)
+    if item is None or item.usuario_id != usuario.id:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    item.reporte_campo = datos.campo
+    item.reportado_en = datetime.now(timezone.utc)
+    db.commit()
+
+
+@router.delete("/escaneos/{item_id}/reporte", status_code=204,
+               summary="Deshacer el reporte de un escaneo")
+def deshacer_reporte(
+    item_id: int,
+    usuario: models.Usuario = Depends(usuario_actual),
+    db: Session = Depends(requiere_db),
+):
+    # Si el usuario se equivocó al reportar, puede retirarlo: un reporte falso
+    # ensucia la métrica igual que uno que falta.
+    item = db.get(models.Escaneo, item_id)
+    if item is None or item.usuario_id != usuario.id:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    item.reporte_campo = None
+    item.reportado_en = None
     db.commit()
 
 

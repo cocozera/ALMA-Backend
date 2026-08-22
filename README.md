@@ -33,6 +33,9 @@ PYTHONPATH=src .venv/bin/uvicorn alma_api.main:app --reload
   El registro pide email, contraseña, nombre y apellido.
 - `GET /usuario/perfil`, `GET/DELETE /usuario/escaneos`,
   `DELETE /usuario/cuenta` — datos del usuario autenticado.
+- `POST/DELETE /usuario/escaneos/{id}/reporte` — el usuario avisa que una
+  identificación estuvo mal y en qué dato (`marca`, `droga`, `dosis` o `todo`).
+- `GET /metricas` — métricas agregadas de uso real (sin datos personales).
 - Documentación interactiva en `http://localhost:8000/docs`.
 
 ## Base de datos
@@ -79,11 +82,15 @@ una demostración. `GET /salud` informa el modo en el campo `persistencia`.
 
 ### Privacidad
 
-La base de datos **no almacena imágenes ni el texto crudo del OCR** (datos de
-salud sensibles, Ley 25.326): solo el resultado estructurado mínimo (marca,
-droga, dosis, con su confianza). No hay columna donde guardarlos, así que la
-protección es estructural. `DELETE /usuario/cuenta` borra todos los datos de la
-persona en cascada. Ver `docs/arquitectura.md` y `docs/modelo-datos.md`.
+La base de datos **no almacena imágenes**: no hay columna donde ponerlas, la
+foto se procesa en memoria y se descarta.
+
+Sí guarda el **texto crudo del OCR** (`escaneos.texto_ocr`), que es dato de salud
+sensible (Ley 25.326). Se aceptó ese costo porque sin él un reporte de error del
+usuario no permite diagnosticar nada. Está acotado: solo se persiste con sesión
+iniciada, se puede desactivar por completo con `ALMA_PERSISTIR=0`, y
+`DELETE /usuario/cuenta` lo borra en cascada junto con el resto de los datos de
+la persona. El razonamiento completo está en `docs/modelo-datos.md`.
 
 ```bash
 curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"

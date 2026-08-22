@@ -26,7 +26,7 @@ flowchart TB
         csv[("Dataset maestro (CSV)<br/>Vademécum + PAMI<br/>5.946 medicamentos<br/>(leído en memoria)")]
     end
 
-    userdb[("PostgreSQL<br/>usuarios · escaneos<br/>escaneo_campos<br/>(sin imágenes ni OCR)")]
+    userdb[("PostgreSQL<br/>usuarios · escaneos<br/>escaneo_campos<br/>(sin imágenes)")]
 
     cam -->|"foto (HTTP)"| api
     api --> prep --> ocr --> crf --> clf --> val
@@ -45,8 +45,7 @@ Los dos almacenes tienen roles separados y no se mezclan:
 - **PostgreSQL** guarda solo lo transaccional: cuentas y el historial de
   identificaciones del usuario.
 
-Nota de privacidad: la base de datos **no almacena las imágenes ni el texto
-crudo del OCR** (datos de salud sensibles, Ley 25.326). Solo persiste el
+Nota de privacidad: la base de datos **no almacena las imágenes** (datos de salud sensibles, Ley 25.326). Solo persiste el
 resultado estructurado mínimo. La imagen se procesa en memoria y se descarta.
 
 ## Flujo de datos y decisión

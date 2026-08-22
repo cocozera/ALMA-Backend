@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from alma_api import debug_log
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
+from alma_api.routers import metricas as metricas_router
 from alma_api.routers import usuario as usuario_router
 from alma_db import escaneos as repo_escaneos
 from alma_db import models
@@ -69,6 +70,7 @@ app.add_middleware(
 
 app.include_router(auth_router.router)
 app.include_router(usuario_router.router)
+app.include_router(metricas_router.router)
 
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB
@@ -216,14 +218,19 @@ async def identificar_endpoint(
     # Desactivado salvo que ALMA_DEBUG_LOG=1. Ver alma_api/debug_log.py.
     debug_log.registrar(texto, conf_ocr, ident)
 
-    # Si hay usuario autenticado, se guarda solo el resultado estructurado.
-    # La imagen y el texto OCR crudo NO se persisten (dato de salud sensible).
+    # Si hay usuario autenticado se guarda el resultado y el texto crudo del
+    # OCR (necesario para diagnosticar los escaneos reportados como incorrectos).
+    # La imagen NUNCA se persiste.
     # Sin token la consulta es anónima y no deja rastro; con ALMA_PERSISTIR=0
     # tampoco se guarda nada aunque haya sesión (db llega en None).
     if usuario is not None and db is not None:
         try:
             repo_escaneos.registrar(
-                db, usuario.id, ident, cantidad_imagenes=len(imagen)
+                db,
+                usuario.id,
+                ident,
+                cantidad_imagenes=len(imagen),
+                texto_ocr=texto,
             )
             db.commit()
         except SQLAlchemyError as e:

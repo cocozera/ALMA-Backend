@@ -9,9 +9,16 @@
 # de sincronizar dos copias del mismo dato.
 #
 # PRIVACIDAD (Ley 25.326, dato de salud sensible): no existe ninguna columna
-# para la imagen ni para el texto OCR crudo. Es una decisión estructural, no una
-# convención: aunque alguien quisiera guardarlos, no hay dónde. Lo único que se
-# persiste de un escaneo es el resultado estructurado.
+# para la imagen; se procesa en memoria y se descarta.
+#
+# El texto crudo del OCR SÍ se persiste, en escaneos.texto_ocr. Es una decisión
+# tomada a conciencia y con un costo: ese texto es dato de salud y puede incluir
+# el nombre impreso del paciente. Se aceptó porque sin él un reporte de error del
+# usuario es un contador y no un diagnóstico: las tres fallas reales que se
+# corrigieron en la prueba con la app ("Enantyum?" con el símbolo pegado, "Amg"
+# por "4mg", LOSACOR sin unidad) se identificaron leyendo exactamente ese texto.
+# El derecho de supresión sigue cubierto: DELETE /usuario/cuenta lo borra todo en
+# cascada.
 
 from __future__ import annotations
 
@@ -25,6 +32,7 @@ from sqlalchemy import (
     Index,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     func,
 )
@@ -38,6 +46,8 @@ from alma_db.database import Base
 # con CHECK, sumar un valor nuevo es una migración trivial y visible en el diff.
 TIPOS_CAMPO = ("marca", "droga", "dosis")
 NIVELES = ("completo", "parcial", "insuficiente")
+# Qué dato señaló el usuario como incorrecto al reportar un escaneo.
+CAMPOS_REPORTE = ("marca", "droga", "dosis", "todo")
 
 
 def _en(columna: str, valores: tuple[str, ...]) -> str:
@@ -90,6 +100,20 @@ class Escaneo(Base):
     confiable: Mapped[bool] = mapped_column(default=False)
     # Cuántas fotos se fusionaron para producir este resultado (multi-captura).
     cantidad_imagenes: Mapped[int] = mapped_column(SmallInteger, default=1)
+    # Texto crudo que devolvió el OCR. Es lo que permite diagnosticar un escaneo
+    # que el usuario reportó como incorrecto: sin esto solo se sabe QUE falló,
+    # no POR QUÉ. Ver la advertencia de privacidad en la cabecera.
+    texto_ocr: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # --- Reporte del usuario ("este escaneo estuvo mal") ---
+    # Nulo mientras nadie reporte. La ausencia de reporte NO significa que el
+    # resultado fuera correcto: es una cota inferior del error, no la tasa real.
+    reportado_en: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Qué dato estuvo mal. Dirige el diagnóstico: marca y droga apuntan al CRF o
+    # al clasificador de léxico; dosis, a las reglas de validación.
+    reporte_campo: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
     usuario: Mapped["Usuario"] = relationship(back_populates="escaneos")
     campos: Mapped[list["EscaneoCampo"]] = relationship(
@@ -98,6 +122,17 @@ class Escaneo(Base):
 
     __table_args__ = (
         CheckConstraint(_en("nivel", NIVELES), name="ck_escaneo_nivel"),
+        CheckConstraint(
+            f"reporte_campo IS NULL OR {_en('reporte_campo', CAMPOS_REPORTE)}",
+            name="ck_escaneo_reporte_campo",
+        ),
+        # Las dos columnas del reporte viajan juntas: o el escaneo está
+        # reportado con su motivo, o no está reportado. Un estado a medias
+        # (fecha sin campo, o campo sin fecha) sería un dato imposible de leer.
+        CheckConstraint(
+            "(reportado_en IS NULL) = (reporte_campo IS NULL)",
+            name="ck_escaneo_reporte_completo",
+        ),
     )
 
 
