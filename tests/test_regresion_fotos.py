@@ -2,7 +2,7 @@
 #
 # Corre el pipeline sobre el texto OCR cacheado (data/cache/ocr_easy.json, el
 # mismo del notebook 08) y lo compara contra data/fotos/verdad.csv, con los
-# mismos criterios del notebook: marca por núcleo, droga y dosis exactas
+# mismos criterios del notebook (alma_model/evaluacion.py): marca por núcleo, droga y dosis exactas
 # (admitiendo alternativas separadas por "|").
 #
 # Cumple dos funciones:
@@ -19,11 +19,10 @@
 from __future__ import annotations
 
 import csv
-import re
-import unicodedata
 
 import pytest
 
+from alma_model.evaluacion import CAMPOS, calificar
 from alma_model.pipeline import identificar
 
 from conftest import ROOT
@@ -39,52 +38,21 @@ LINEA_BASE = {
 DOSIS_SIN_VERDAD_MAX = 1
 
 
-def _norm(t: str) -> str:
-    t = "".join(
-        c for c in unicodedata.normalize("NFD", str(t).lower())
-        if unicodedata.category(c) != "Mn"
-    )
-    return re.sub(r"\s+", " ", t.replace(",", ".")).strip()
-
-
-def _coincide(valor: str, verdad: str) -> bool:
-    opciones = {_norm(v) for v in verdad.split("|")}
-    opciones |= {o.replace(" ", "") for o in opciones}
-    return _norm(valor) in opciones or _norm(valor).replace(" ", "") in opciones
-
-
-def _coincide_nucleo(valor: str, verdad: str) -> bool:
-    nv = _norm(valor)
-    for x in verdad.split("|"):
-        nx = _norm(x)
-        if nv == nx or nx.startswith(nv + " ") or nv.startswith(nx + " "):
-            return True
-    return _coincide(valor, verdad)
-
-
-COMPARAR = {"marca": _coincide_nucleo, "droga": _coincide, "dosis": _coincide}
-
-
 @pytest.fixture(scope="module")
 def resultados(ocr_cache, modelos):
     with open(ROOT / "data" / "fotos" / "verdad.csv", encoding="utf-8") as f:
         filas = list(csv.DictReader(f))
-    conteo = {c: {"ok": 0, "mal": 0, "sin_verdad": 0} for c in COMPARAR}
-    errores: dict[str, list[str]] = {c: [] for c in COMPARAR}
+    conteo = {c: {"ok": 0, "mal": 0, "sin_verdad": 0} for c in CAMPOS}
+    errores: dict[str, list[str]] = {c: [] for c in CAMPOS}
     for fila in filas:
         r = identificar(ocr_cache[fila["archivo"]])
-        for campo, comparar in COMPARAR.items():
-            leido = getattr(r, campo)
-            if leido is None or leido.valor is None:
-                continue
-            verdad = fila[campo]
-            if not verdad:
-                conteo[campo]["sin_verdad"] += 1
-            elif comparar(leido.valor, verdad):
-                conteo[campo]["ok"] += 1
-            else:
-                conteo[campo]["mal"] += 1
-                errores[campo].append(f"{fila['archivo']}: '{leido.valor}' (verdad '{verdad}')")
+        for campo, resultado in calificar(r, fila).items():
+            if resultado in conteo[campo]:
+                conteo[campo][resultado] += 1
+            if resultado == "mal":
+                errores[campo].append(
+                    f"{fila['archivo']}: '{getattr(r, campo).valor}' (verdad '{fila[campo]}')"
+                )
     return conteo, errores, len(filas)
 
 
