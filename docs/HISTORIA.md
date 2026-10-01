@@ -1393,6 +1393,29 @@ capturas de uso real concentran muchas tomas de pocos envases.
 
 ---
 
+## 27. Reporte desde el resultado de la identificación (oct 2026)
+
+El reporte de escaneos incorrectos (sección 24) se diseñó sobre el historial: cada
+escaneo guardado tiene un identificador y el reporte se dirige a él. La respuesta
+de la identificación, sin embargo, no informaba ese identificador, de modo que la
+aplicación solo podía ofrecer el reporte desde la pantalla de historial y no
+desde la del resultado, que es donde la persona tiene el envase en la mano, o
+alguien a su lado que puede advertir el error. Para un público que en muchos
+casos no puede contrastar por sí mismo lo que la aplicación comunicó, postergar
+el reporte a una visita posterior al historial reduce la cantidad de errores que
+llegan a registrarse, y la métrica de reportes ya es de por sí una cota inferior.
+
+La respuesta de la identificación incorpora el identificador del escaneo cuando
+este quedó guardado. Es nulo cuando la consulta es anónima, cuando el servicio
+corre sin persistencia y cuando el guardado falla, que son exactamente los casos
+en que no hay nada que reportar; la aplicación puede así decidir si ofrece el
+botón sin hacer otra consulta. El cambio es aditivo y no altera ningún campo
+existente. Las pruebas automatizadas verifican que el identificador coincide con
+el del historial, que con él se puede reportar, y que es nulo en los tres casos
+señalados.
+
+---
+
 ## Estado actual y próximos pasos
 
 **Backend completo de extremo a extremo**: dataset maestro · CRF entrenado y

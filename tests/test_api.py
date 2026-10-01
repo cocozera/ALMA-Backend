@@ -11,7 +11,7 @@ pytestmark = pytest.mark.usefixtures("modelos")
 
 CAMPOS_RESPUESTA = {
     "confiable", "nivel", "estado", "titulo_estado", "mensaje", "marca", "droga",
-    "dosis", "alertas", "advertencias", "confianza_ocr", "texto_ocr",
+    "dosis", "alertas", "advertencias", "confianza_ocr", "texto_ocr", "escaneo_id",
 }
 
 
@@ -43,6 +43,7 @@ def test_identificar_contrato(cliente, ocr_falso, png):
     }
     assert 0 <= cuerpo["dosis"]["confianza"] <= 1
     assert cuerpo["mensaje"] == "Es IBUPIRAC, ibuprofeno 600 miligramos."
+    assert cuerpo["escaneo_id"] is None  # sin persistencia no hay qué reportar
 
 
 def test_identificar_sin_lectura(cliente, ocr_falso, png):

@@ -90,8 +90,22 @@ class TestCuentas:
 class TestHistorial:
     def test_anonimo_no_deja_rastro(self, cliente_db, ocr_falso, png, db_engine):
         ocr_falso.append(IBUPIRAC)
-        _identificar(cliente_db, png)
+        assert _identificar(cliente_db, png)["escaneo_id"] is None
         assert _contar(db_engine, "escaneos") == 0
+
+    def test_la_respuesta_trae_el_id_del_escaneo_guardado(
+        self, cliente_db, registrar, ocr_falso, png
+    ):
+        # Es lo que permite reportar desde el resultado, con la caja en la mano,
+        # sin tener que ir a buscar el escaneo al historial.
+        headers = registrar()
+        ocr_falso.append(IBUPIRAC)
+        id_ = _identificar(cliente_db, png, headers)["escaneo_id"]
+        [escaneo] = cliente_db.get("/usuario/escaneos", headers=headers).json()
+        assert id_ == escaneo["id"]
+        r = cliente_db.post(f"/usuario/escaneos/{id_}/reporte", headers=headers,
+                            json={"campo": "dosis"})
+        assert r.status_code == 204
 
     def test_con_token_se_guarda_con_detalle_por_campo(
         self, cliente_db, registrar, ocr_falso, png
@@ -174,7 +188,9 @@ class TestHistorial:
         headers = registrar()
         monkeypatch.setattr(main.repo_escaneos, "registrar", _falla)
         ocr_falso.append(IBUPIRAC)
-        assert _identificar(cliente_db, png, headers)["marca"]["valor"] == "IBUPIRAC"
+        cuerpo = _identificar(cliente_db, png, headers)
+        assert cuerpo["marca"]["valor"] == "IBUPIRAC"
+        assert cuerpo["escaneo_id"] is None  # no quedó guardado: nada que reportar
 
 
 # --- Reportes ---
