@@ -1136,6 +1136,65 @@ fallen hasta su corrección) en lugar de corregirse en la misma iteración:
 - Un campo rechazado se registra en la base como verificado contra el registro
   oficial, lo que infla el porcentaje de verificación de las métricas de uso real.
 
+## 23. Evaluación sobre capturas de uso real (oct 2026)
+
+Las 94 fotografías del conjunto de evaluación se tomaron con el propósito de
+evaluar: buena iluminación, el envase centrado, sin apuro. La aplicación recibe
+otra cosa —lo que la persona logra encuadrar con el teléfono—, y hasta esta
+iteración no se había medido el pipeline en esas condiciones.
+
+No se contaba todavía con reportes de usuarios, pero sí con las capturas de las
+pruebas de la aplicación realizadas entre el 5 y el 17 de agosto, conservadas por
+el registro de diagnóstico. De ellas se tomaron las que no repetían texto ni
+correspondían a las 94 fotografías: 53 capturas de once envases, de las cuales
+51 pudieron evaluarse (una mostraba dos envases a la vez y otra no tenía
+contenido). Solo se dispone del texto entregado por el motor óptico, nunca de la
+imagen, y ese texto queda fuera del repositorio por tratarse de un dato de
+salud; se conserva únicamente el resultado agregado.
+
+Cada captura se procesó como lo hizo la interfaz —una identificación por toma y
+la combinación de las tomas— y se calificó con el mismo criterio de acierto que
+las 94 fotografías, ahora concentrado en un único módulo compartido por los
+cuadernos y las pruebas automatizadas para que las cifras sean comparables. Seis
+de los envases también forman parte de las 94 fotografías y conservan su misma
+verdad de referencia.
+
+| Campo | Cobertura | Exactitud | Comunicados incorrectos |
+|-------|-----------|-----------|-------------------------|
+| Marca | 80 % | 93 % | 3 |
+| Principio activo | 84 % | 100 % | 0 |
+| Dosis | 82 % | 100 % | 0 |
+
+La lectura de la tabla exige tres salvedades:
+
+- **Ninguna dosis incorrecta.** La garantía central del sistema se mantiene
+  también en condiciones reales.
+- **Una corrección de la convención de etiquetado.** En las nueve capturas de
+  ENANTYUM el sistema comunica "dexketoprofeno trometamina", que es lo que el
+  envase imprime, mientras la verdad de referencia registraba "dexketoprofeno".
+  La lectura es correcta y la sal forma parte del nombre impreso, de modo que se
+  aceptaron ambas formas, en este conjunto y en las 94 fotografías. Sobre estas
+  últimas, la exactitud del principio activo pasa de 88,9 % a 90,5 %.
+- **Las cifras cuentan capturas, no envases**, y los envases que se leen bien
+  tienen muchas tomas. La cobertura superior a la de las 94 fotografías no
+  autoriza a concluir que el sistema rinda mejor en uso real.
+
+El conjunto dejó ver una falla que las 94 fotografías no podían mostrar, porque
+depende de la escena y no del envase: en dos capturas el texto del teclado que
+quedó de fondo ("control option command") se aceptó como marca. Las pérdidas
+completas, por su parte, se concentran en envases ausentes del registro
+(RELPAX y TEZULINA no se identifican en ninguna de sus tomas), lo que refuerza la
+ampliación del registro como la mejora pendiente de mayor rendimiento.
+
+Se evaluó atacar la falla del texto de fondo con el control de coherencia entre
+marca y principio activo que ya se aplica al combinar capturas. Sobre los 145
+casos de ambos conjuntos ese control marca 19 incoherencias, de las cuales solo
+8 son errores reales: las 11 restantes son lecturas correctas que el registro no
+puede confirmar, por sus ausencias o por tratarse de compuestos. La relación no
+justifica la regla, y la falla queda documentada como limitación; su mitigación
+natural está en la captura, guiando a la persona para que el encuadre se limite
+al envase.
+
 ---
 
 ## Estado actual y próximos pasos

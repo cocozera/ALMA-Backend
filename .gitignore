@@ -11,3 +11,7 @@ CONTEXTO.md
 
 # Registro de escaneos de prueba (datos sensibles, no versionar)
 data/debug/
+
+# Capturas de uso real con su texto OCR (dato de salud, no versionar).
+# Solo se versiona el resultado agregado en data/resultados/.
+data/uso_real/
