@@ -120,6 +120,10 @@ class Respuesta(BaseModel):
     advertencias: list[str]  # hay información, pero sin poder confirmarla
     confianza_ocr: float  # calidad de lectura del motor OCR, 0-100
     texto_ocr: str  # texto crudo completo del OCR
+    # Id del escaneo guardado en el historial, para que la app pueda reportarlo
+    # desde el resultado mismo (POST /usuario/escaneos/{id}/reporte). null si no
+    # se guardó: consulta anónima, ALMA_PERSISTIR=0 o falla al guardar.
+    escaneo_id: int | None = None
 
     # `mensaje` es el camino principal para la app: ya combina los datos leídos,
     # las salvedades y lo que falta, con las unidades expandidas para el lector de
@@ -127,7 +131,10 @@ class Respuesta(BaseModel):
     # (por ejemplo, repetir solo la dosis a pedido del usuario).
 
     @classmethod
-    def desde(cls, ident: Identificacion, texto: str, conf_ocr: float) -> "Respuesta":
+    def desde(
+        cls, ident: Identificacion, texto: str, conf_ocr: float,
+        escaneo_id: int | None = None,
+    ) -> "Respuesta":
         return cls(
             confiable=ident.confiable,
             nivel=ident.nivel,
@@ -141,6 +148,7 @@ class Respuesta(BaseModel):
             advertencias=ident.advertencias,
             confianza_ocr=round(conf_ocr, 1),
             texto_ocr=texto,
+            escaneo_id=escaneo_id,
         )
 
 
@@ -228,15 +236,17 @@ async def identificar_endpoint(
     # incluir el nombre impreso del paciente (decisión de privacidad, oct 2026).
     # Sin token la consulta es anónima y no deja rastro; con ALMA_PERSISTIR=0
     # tampoco se guarda nada aunque haya sesión (db llega en None).
+    escaneo_id: int | None = None
     if usuario is not None and db is not None:
         try:
-            repo_escaneos.registrar(
+            escaneo = repo_escaneos.registrar(
                 db,
                 usuario.id,
                 ident,
                 cantidad_imagenes=len(imagen),
             )
             db.commit()
+            escaneo_id = escaneo.id
         except SQLAlchemyError as e:
             # El historial es secundario: la identificación ya está hecha y es lo
             # que el usuario necesita escuchar. Un problema al registrarla no
@@ -245,7 +255,7 @@ async def identificar_endpoint(
             print(f"[ALMA] no se pudo guardar el escaneo del usuario "
                   f"{usuario.id}: {e}")
 
-    return Respuesta.desde(ident, texto, conf_ocr)
+    return Respuesta.desde(ident, texto, conf_ocr, escaneo_id)
 
 
 @app.get("/debug/escaneos", summary="[PRUEBAS] Últimos escaneos guardados")
