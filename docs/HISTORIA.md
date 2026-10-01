@@ -1082,6 +1082,60 @@ sistema que maneja datos de salud, cada tabla que se conserva sin uso es
 superficie de exposición y obligación de custodia sin contrapartida. La función
 puede reponerse más adelante si aparece el requerimiento que la justifique.
 
+## 22. Pruebas automatizadas de regresión (oct 2026)
+
+A lo largo del desarrollo cada garantía de seguridad se verificó a mano en el
+momento de incorporarla: el porcentaje imposible en un sólido oral, el contenido
+del envase confundido con la dosis, la dosis sin marca ni droga, la combinación
+de capturas de envases distintos, el aislamiento entre cuentas. Esas
+verificaciones quedaban dispersas en cuadernos y en pruebas puntuales, y ninguna
+volvía a ejecutarse después. En un sistema que se sigue ajustando, eso significa
+que cualquier cambio posterior podía reabrir un caso ya cerrado sin que nada lo
+advirtiera.
+
+Se incorporó un conjunto de pruebas automatizadas que se ejecuta en pocos
+segundos y cubre cuatro niveles:
+
+1. **Reglas determinísticas de la dosis**: normalización, interpretación de
+   cifras y unidades, y verbalización —con la comprobación explícita de que la
+   expansión de la unidad nunca altera el número.
+2. **Garantías de seguridad**, probadas tanto de forma aislada (con la marca y
+   la droga fijadas, para no depender de la predicción del modelo de etiquetado)
+   como sobre el pipeline completo con texto real de las fotografías. Cada caso
+   corresponde a una falla documentada en las secciones anteriores.
+3. **Regresión sobre las 94 fotografías** del conjunto de evaluación, a partir
+   del texto ya extraído por el motor óptico. La prueba exige cero dosis
+   incorrectas sin tolerancia alguna —es una garantía, no una métrica— y que
+   ningún campo pierda aciertos ni sume errores respecto de la línea base vigente
+   (marca 58, droga 56, dosis 45). Su función no es evaluar: no reemplaza a los
+   cuadernos de experimentación ni al conjunto reservado, y no debe usarse para
+   ajustar el pipeline mirando qué fotografías fallan. Solo advierte cuando algo
+   que funcionaba deja de hacerlo.
+4. **Interfaz y base de datos**: el contrato de respuesta con la aplicación, la
+   validación de las imágenes recibidas, el funcionamiento sin base, y —contra
+   PostgreSQL real, en una base dedicada a pruebas— las cuentas, el historial, el
+   aislamiento entre usuarios, los reportes, las métricas agregadas, el borrado
+   en cascada definido en la propia base, sus restricciones, y la coincidencia
+   entre el esquema que producen las migraciones y el que espera el código.
+
+Para comprobar que las pruebas efectivamente detectan regresiones se
+desactivaron de forma deliberada, una por vez, dos reglas de seguridad (el
+rechazo del porcentaje en sólidos orales y el de la dosis sin marca ni droga).
+En ambos casos fallaron cuatro pruebas, incluida la regresión sobre fotografías
+reales en el segundo.
+
+La construcción de las pruebas dejó a la vista tres fallas que no se habían
+detectado, que se registraron como fallas conocidas (pruebas que se espera que
+fallen hasta su corrección) en lugar de corregirse en la misma iteración:
+
+- La palabra "para" del envase de TOFLUX se acepta como principio activo. La
+  lista de palabras genéricas excluidas se aplicaba solo a la marca.
+- Una cifra como "0.125" se interpreta como ciento veinticinco, porque la regla
+  que reconoce el punto de miles ("25.000 UI") admite un cero inicial. El efecto
+  se limita al control de rango de plausibilidad.
+- Un campo rechazado se registra en la base como verificado contra el registro
+  oficial, lo que infla el porcentaje de verificación de las métricas de uso real.
+
 ---
 
 ## Estado actual y próximos pasos
