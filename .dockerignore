@@ -17,3 +17,5 @@ README.md
 alma_dev.db
 alma_test.db
 *.db
+tests/
+pytest.ini
