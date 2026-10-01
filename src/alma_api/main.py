@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from alma_api import debug_log
+from alma_api import configuracion, debug_log
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import metricas as metricas_router
@@ -31,6 +31,9 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # En producción, se niega a arrancar con valores de desarrollo (clave de
+    # firma, CORS abierto, contraseña de la base, registro de diagnóstico).
+    configuracion.verificar()
     # El esquema lo gestiona Alembic (alembic upgrade head). Acá solo se
     # comprueba que la base esté al día, para fallar al arrancar con un mensaje
     # claro y no en el primer request.
@@ -60,10 +63,11 @@ app = FastAPI(
 )
 
 # CORS: la app Flutter en web (navegador) llama a la API desde otro origen. En
-# desarrollo se permite cualquier origen; en producción se restringe al de la app.
+# desarrollo se permite cualquier origen; en producción se restringe al de la app
+# con ALMA_ORIGENES (ver alma_api/configuracion.py).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=configuracion.ORIGENES,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -150,6 +154,7 @@ def salud() -> dict:
     m = _modelos()
     return {
         "estado": "ok",
+        "entorno": configuracion.ENTORNO,
         "clases_clasificador": len(m["clases"]),
         "umbral_default": UMBRAL_DEFAULT,
         "persistencia": PERSISTIR,
@@ -218,9 +223,9 @@ async def identificar_endpoint(
     # Desactivado salvo que ALMA_DEBUG_LOG=1. Ver alma_api/debug_log.py.
     debug_log.registrar(texto, conf_ocr, ident)
 
-    # Si hay usuario autenticado se guarda el resultado y el texto crudo del
-    # OCR (necesario para diagnosticar los escaneos reportados como incorrectos).
-    # La imagen NUNCA se persiste.
+    # Si hay usuario autenticado se guarda el resultado estructurado. Ni la imagen
+    # ni el texto crudo del OCR se persisten: el texto es dato de salud y puede
+    # incluir el nombre impreso del paciente (decisión de privacidad, oct 2026).
     # Sin token la consulta es anónima y no deja rastro; con ALMA_PERSISTIR=0
     # tampoco se guarda nada aunque haya sesión (db llega en None).
     if usuario is not None and db is not None:
@@ -230,7 +235,6 @@ async def identificar_endpoint(
                 usuario.id,
                 ident,
                 cantidad_imagenes=len(imagen),
-                texto_ocr=texto,
             )
             db.commit()
         except SQLAlchemyError as e:

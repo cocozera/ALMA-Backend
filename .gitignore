@@ -15,3 +15,6 @@ data/debug/
 # Capturas de uso real con su texto OCR (dato de salud, no versionar).
 # Solo se versiona el resultado agregado en data/resultados/.
 data/uso_real/
+
+# Variables de entorno de despliegue (claves y contraseñas)
+.env

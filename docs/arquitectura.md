@@ -113,17 +113,17 @@ decisión, está en **[modelo-datos.md](modelo-datos.md)**. En resumen:
 - El esquema se versiona con **Alembic**; las migraciones se aplican al arrancar
   el contenedor.
 
-Nótese la ausencia deliberada de columnas para imágenes o texto OCR: la
-minimización de datos sensibles es estructural. La recolección de lecturas reales
-para mejorar el modelo se hace por fuera de la base, en un archivo desactivado
-por defecto (ver modelo-datos.md).
+Ni la imagen ni el texto crudo del OCR se guardan: la imagen se procesa en
+memoria y se descarta, y el texto, que es dato de salud y puede incluir el nombre
+del paciente, no se persiste. La base conserva solo el resultado estructurado
+(ver modelo-datos.md).
 
 ## Componentes del backend (código)
 
 | Módulo | Responsabilidad |
 |---|---|
 | `src/alma_api/` | API HTTP (FastAPI): endpoints de identificación, autenticación y usuario. |
-| `src/alma_db/` | Base de datos (SQLAlchemy): modelos, auth (JWT/bcrypt), esquemas, carga del catálogo y persistencia de escaneos. |
+| `src/alma_db/` | Base de datos (SQLAlchemy): modelos, auth (JWT/bcrypt), esquemas y persistencia de escaneos. |
 | `alembic/` | Migraciones versionadas del esquema. |
 | `src/alma_ocr/` | Preprocesamiento de imagen (OpenCV) y OCR (EasyOCR en producción; Tesseract disponible para comparación). |
 | `src/alma_model/pipeline.py` | Orquesta CRF + clasificador + validación + decisión. |

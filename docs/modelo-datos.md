@@ -44,14 +44,16 @@ dispositivo o reinstala.
 Las dos migraciones que quitaron esas tablas conservan su `downgrade()`, de modo
 que reponerlas sea directo si se decide hacerlo.
 
-## Las muestras para mejorar el modelo no van en la base
+## La recolección masiva de lecturas no va en la base
 
 El sesgo conocido del modelo es que entrenamiento y evaluación provienen del
 mismo generador sintético, por lo que las métricas son optimistas. Corregirlo
 exige lecturas reales de OCR: el par (texto crudo leído, campos que el sistema
 devolvió), incluidos los casos en que un campo no se pudo resolver.
 
-Esa recolección **no se hace en la base de datos**, por dos razones:
+Recolectar **todas** las lecturas —también las anónimas— para mejorar el modelo
+es un propósito distinto de diagnosticar un escaneo que un usuario reportó, y no se
+hace en la base de datos, por dos razones:
 
 1. **Privacidad.** El texto crudo del OCR de un envase es dato de salud (Ley
    25.326) y puede incluir el nombre impreso del paciente. Guardarlo en una tabla
@@ -67,6 +69,10 @@ El mecanismo es `alma_api.debug_log`: escribe cada lectura en
 resultado completo por campo. Está **desactivado por defecto** y solo se habilita
 con `ALMA_DEBUG_LOG=1`; el archivo está fuera del control de versiones. No debe
 quedar activo en un despliegue real.
+
+La base no guarda el texto del OCR (ver más abajo, "Ni la imagen ni el texto del
+OCR se almacenan"). El registro de diagnóstico es, por lo tanto, la única fuente
+del conjunto de evaluación de uso real (`src/alma_data/uso_real.py`).
 
 ## Diagrama entidad-relación
 
@@ -90,7 +96,7 @@ erDiagram
         string nivel "completo | parcial | insuficiente"
         bool confiable
         smallint cantidad_imagenes
-        text texto_ocr "texto crudo del OCR"
+        text texto_ocr "en desuso: siempre nulo"
         timestamptz reportado_en "null si nadie reportó"
         string reporte_campo "marca | droga | dosis | todo"
     }
@@ -141,37 +147,37 @@ campo booleano `escaneo_campos.verificado`.
 - **`CHECK`** sobre los conjuntos cerrados (`nivel`, `tipo`), sobre el rango de
   `confianza` (0 a 1) y sobre el email en minúsculas.
 
-### La imagen no se almacena; el texto del OCR sí
+### Ni la imagen ni el texto del OCR se almacenan
 
 **La imagen nunca se persiste.** No existe ninguna columna donde ponerla: se
-decodifica en memoria, se procesa y se descarta. Esa protección sigue siendo
-estructural.
+decodifica en memoria, se procesa y se descarta. Esa protección es estructural.
 
-**El texto crudo del OCR sí se guarda**, en `escaneos.texto_ocr`. Es una decisión
-tomada con conocimiento de su costo y conviene explicitarla, porque revierte lo
-que sostenía una versión anterior de este documento.
+**El texto crudo del OCR tampoco se persiste.** Durante un tiempo se guardó en
+`escaneos.texto_ocr`, con un motivo concreto: sin el texto que leyó el OCR, un
+reporte de error dice *que* la identificación falló pero no *por qué*. Las tres
+fallas detectadas en la primera prueba con la aplicación real —el `®` pegado a la
+marca, `"4mg"` leído como `"Amg"` y LOSACOR sin unidad— se diagnosticaron
+leyendo exactamente ese texto.
 
-El motivo es el reporte de error del usuario. Sin el texto que leyó el OCR, un
-reporte dice *que* la identificación falló pero no *por qué*, y no habilita
-ninguna corrección. La evidencia es concreta: las tres fallas detectadas en la
-primera prueba con la aplicación real —el símbolo `®` pegado a la marca que
-hundía la confianza del CRF, `"4mg"` leído como `"Amg"`, y LOSACOR sin unidad
-impresa— se diagnosticaron leyendo exactamente ese texto, y su corrección subió
-los aciertos de 147 a 150 sobre el conjunto de evaluación. Un contador de fallas
-sin el texto no habría permitido ninguna de las tres.
+Se decidió dejar de guardarlo. Es dato de salud sensible (Ley 25.326) y puede
+contener el nombre impreso del paciente cuando el envase lleva etiqueta de
+farmacia; las medidas que lo acotaban (solo con sesión, desactivable, borrable
+por el titular) reducían el riesgo pero no lo eliminaban. Se priorizó la
+minimización de datos sobre la capacidad de diagnóstico.
 
-El costo asumido: ese texto es dato de salud sensible y puede contener el nombre
-impreso del paciente cuando el envase lleva etiqueta de farmacia. Las medidas que
-lo acotan son tres:
+La columna se conserva, nula en todo escaneo nuevo, para no alterar el contrato
+con la aplicación ni migrar el esquema; la función que registra un escaneo ya no
+recibe el texto, de modo que no hay forma de pedirle que lo guarde, y una prueba
+automatizada verifica por consulta directa que ninguna fila nueva lo contenga.
 
-- **Solo con sesión.** La identificación anónima no persiste nada.
-- **Desactivable por completo.** Con `ALMA_PERSISTIR=0` no se escribe en la base.
-- **Borrable por el titular.** `DELETE /usuario/cuenta` elimina en cascada los
-  escaneos y su texto, garantizado por la propia base (Ley 25.326, derecho de
-  supresión).
+La consecuencia asumida es que un reporte de error queda como un **contador**:
+indica qué dato falló, y con eso orienta qué revisar, pero no permite
+reconstruir por qué.
 
-Queda pendiente definir un plazo de retención: la minimización de datos no es
-solo no guardar de más, también es no guardar para siempre.
+Como trabajo futuro queda la vía intermedia: guardar el texto únicamente en los
+escaneos que la persona reporta como incorrectos, y solo si aceptó compartirlo
+mediante una cláusula opcional y revocable en la aplicación. La app enviaría el
+texto junto con el reporte y se guardaría en `escaneos.texto_ocr`.
 
 ### El reporte del usuario es la única verdad de campo
 

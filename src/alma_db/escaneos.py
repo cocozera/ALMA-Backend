@@ -3,9 +3,8 @@
 # Vive acá y no en el endpoint para que la API no tenga que conocer la forma de
 # las tablas, y para poder probar el guardado sin levantar el servidor.
 #
-# PRIVACIDAD: la imagen no se persiste nunca. El texto crudo del OCR sí, para
-# poder diagnosticar los escaneos que el usuario reporta como incorrectos (ver la
-# advertencia en la cabecera de models.py).
+# PRIVACIDAD: ni la imagen ni el texto crudo del OCR se persisten. Por eso esta
+# función no recibe el texto: no hay forma de pedirle que lo guarde.
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ def registrar(
     usuario_id: int,
     ident,
     cantidad_imagenes: int = 1,
-    texto_ocr: str | None = None,
 ) -> Escaneo:
     # Guarda un escaneo con una fila por campo. No hace commit: lo decide quien
     # llama, para que el guardado entre en la misma transacción que el resto.
@@ -34,7 +32,6 @@ def registrar(
         nivel=ident.nivel,
         confiable=ident.confiable,
         cantidad_imagenes=cantidad_imagenes,
-        texto_ocr=texto_ocr,
     )
 
     for tipo in TIPOS:

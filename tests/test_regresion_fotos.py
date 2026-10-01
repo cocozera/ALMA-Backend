@@ -35,7 +35,7 @@ LINEA_BASE = {
     "dosis": {"ok": 45, "mal": 0},
 }
 # Dosis comunicadas en cajas cuya verdad no tiene dosis. Hoy es una sola:
-# BETASONE-G-FL "95%", basura de OCR (sección 17 de la historia).
+# BETASONE-G-FL "95%", basura de OCR que pasa todas las reglas.
 DOSIS_SIN_VERDAD_MAX = 1
 
 
