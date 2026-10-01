@@ -116,6 +116,42 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
+## Tests
+
+```bash
+.venv/bin/python -m pytest
+```
+
+Corren en segundos y no usan el OCR (la API recibe un OCR simulado con textos
+fijos). Cubren:
+
+- **Reglas de la dosis** y **seguridad sanitaria** (`test_reglas_dosis.py`,
+  `test_seguridad_dosis.py`): cada caso sale de una falla real documentada en
+  `docs/HISTORIA.md` (el "3%" en cápsulas, el contenido del pomo, la dosis
+  huérfana, "Losacor 50", etc.).
+- **Multi-captura** (`test_fusion.py`) y **mensaje hablado** (`test_mensaje.py`).
+- **Regresión sobre las 94 fotos reales** (`test_regresion_fotos.py`): corre el
+  pipeline sobre el texto OCR cacheado y exige cero dosis incorrectas y que
+  ningún campo pierda aciertos respecto de la línea base. Si un cambio mejora
+  los números, se actualiza `LINEA_BASE` en ese archivo.
+- **API** sin base (`test_api.py`) y contra PostgreSQL (`test_api_db.py`):
+  cuentas, historial, aislamiento entre usuarios, reportes, métricas, borrado en
+  cascada, restricciones de la base y migraciones al día con los modelos.
+
+Los tests de base usan una base aparte, `alma_test`, que se vacía en cada
+corrida (el código se niega a correr contra una base cuyo nombre no termine en
+`_test`). Se crea una sola vez:
+
+```bash
+createdb -O alma alma_test
+```
+
+Sin PostgreSQL levantado, esos tests se saltean y el resto corre igual.
+
+Los tests marcados `xfail` documentan fallas conocidas todavía sin corregir:
+cuando alguien las arregla, el test pasa a fallar como aviso para quitarle la
+marca.
+
 ## Dataset maestro
 
 ```bash
