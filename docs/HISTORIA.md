@@ -452,6 +452,17 @@ alcance.
 
 ---
 
+La construcción de la imagen recién pudo verificarse al cierre del desarrollo
+(oct 2026), al disponer de Docker en el equipo de trabajo. El primer intento
+falló y fue informativo: las versiones fijadas de las dependencias no coincidían
+con las del entorno en el que se habían entrenado y evaluado los modelos
+(scikit-learn figuraba en una versión anterior a la instalada). Se alinearon con
+el entorno real y la imagen pasó a usar la misma versión de Python, dado que el
+modelo CRF se conserva serializado y no conviene cruzar versiones. Con eso, el
+sistema completo —base de datos, migraciones automáticas, API y modelos— se
+levanta con un único comando, y se verificó de punta a punta con fotografías
+reales dentro del contenedor.
+
 ## 12. Base de datos de usuarios y privacidad (21-jul-2026)
 
 Con la incorporación de una aplicación con frontend, se agregó la capa de datos

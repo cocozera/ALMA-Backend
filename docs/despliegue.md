@@ -82,5 +82,24 @@ curl http://localhost:8000/salud
 `/salud` debe responder `"entorno": "produccion"` y `"registro_debug": false`. Si
 la API no arranca, el log del contenedor lista cada punto pendiente.
 
-Pendiente conocido: el build de la imagen no se probó en una máquina con Docker
-(el desarrollo se hizo sin Docker instalado); hacerlo antes del primer despliegue.
+Verificado el 01-oct-2026 con Docker Desktop en la Mac de desarrollo: la imagen
+se construye (2,5 GB en disco), la base arranca vacía y las migraciones se
+aplican solas, `/salud` responde, una foto real se identifica con sesión y queda
+en el historial sin texto OCR, el borrado de la cuenta deja la base en cero, y
+con `ALMA_ENTORNO=produccion` y valores de desarrollo la API se niega a arrancar.
+La primera identificación tarda unos 7 s (carga de modelos) y las siguientes
+unos 5 s por foto, en CPU.
+
+## Arquitectura del servidor
+
+La imagen construida en una Mac con Apple Silicon es para **ARM64**. La mayoría
+de los servidores en la nube (por ejemplo, Cloud Run o Compute Engine en Google
+Cloud) son **x86-64 (amd64)**, y una imagen ARM no arranca ahí. Para subirla
+hay que construirla para esa plataforma:
+
+```bash
+docker buildx build --platform linux/amd64 -t alma-backend:amd64 .
+```
+
+Requisitos mínimos orientativos del servidor: 2 vCPU y 4 GB de RAM (EasyOCR,
+PyTorch y los modelos se cargan en memoria), más la base PostgreSQL.

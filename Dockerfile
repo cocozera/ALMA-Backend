@@ -6,7 +6,9 @@
 # descarga durante el build para que el contenedor no necesite internet en
 # tiempo de ejecución.
 
-FROM python:3.13-slim
+# Misma versión de Python que el entorno donde se entrenaron y evaluaron los
+# modelos: el CRF se guardó con pickle (joblib) y conviene no cruzar versiones.
+FROM python:3.14-slim
 
 # Dependencias de sistema para OpenCV (opencv-python-headless):
 # - libglib2.0-0 y libgl1: bibliotecas gráficas que OpenCV enlaza.

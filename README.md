@@ -99,13 +99,16 @@ curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"
 
 El backend se empaqueta en un contenedor (incluye EasyOCR con su modelo en
 español ya descargado durante el build), por lo que no hace falta instalar
-dependencias del sistema a mano ni acceso a internet en tiempo de ejecución:
+dependencias del sistema a mano ni acceso a internet en tiempo de ejecución.
+Requiere Docker Desktop (o equivalente); la base PostgreSQL se levanta junto con
+la API y las migraciones se aplican solas:
 
 ```bash
 docker compose up --build
 ```
 
-La API queda en `http://localhost:8000`. Ver `docs/arquitectura.md` para los
+La API queda en `http://localhost:8000`. Para detener todo: `docker compose down`
+(los datos de la base se conservan en el volumen `alma_pgdata`). Ver `docs/arquitectura.md` para los
 diagramas de arquitectura y flujo.
 
 Antes de desplegar en un servidor real, seguir **[docs/despliegue.md](docs/despliegue.md)**.
