@@ -108,6 +108,11 @@ docker compose up --build
 La API queda en `http://localhost:8000`. Ver `docs/arquitectura.md` para los
 diagramas de arquitectura y flujo.
 
+Antes de desplegar en un servidor real, seguir **[docs/despliegue.md](docs/despliegue.md)**.
+Con `ALMA_ENTORNO=produccion` la API se niega a arrancar si queda algún valor de
+desarrollo (clave de firma, CORS abierto, contraseña de la base o registro de
+diagnóstico activo).
+
 ## Setup
 
 ```bash

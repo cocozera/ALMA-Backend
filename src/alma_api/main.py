@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from alma_api import debug_log
+from alma_api import configuracion, debug_log
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import metricas as metricas_router
@@ -31,6 +31,9 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # En producción, se niega a arrancar con valores de desarrollo (clave de
+    # firma, CORS abierto, contraseña de la base, registro de diagnóstico).
+    configuracion.verificar()
     # El esquema lo gestiona Alembic (alembic upgrade head). Acá solo se
     # comprueba que la base esté al día, para fallar al arrancar con un mensaje
     # claro y no en el primer request.
@@ -60,10 +63,11 @@ app = FastAPI(
 )
 
 # CORS: la app Flutter en web (navegador) llama a la API desde otro origen. En
-# desarrollo se permite cualquier origen; en producción se restringe al de la app.
+# desarrollo se permite cualquier origen; en producción se restringe al de la app
+# con ALMA_ORIGENES (ver alma_api/configuracion.py).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=configuracion.ORIGENES,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -150,6 +154,7 @@ def salud() -> dict:
     m = _modelos()
     return {
         "estado": "ok",
+        "entorno": configuracion.ENTORNO,
         "clases_clasificador": len(m["clases"]),
         "umbral_default": UMBRAL_DEFAULT,
         "persistencia": PERSISTIR,

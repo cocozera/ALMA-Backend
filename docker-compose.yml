@@ -8,7 +8,8 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: alma
-      POSTGRES_PASSWORD: alma
+      # En producción, definir ALMA_DB_PASSWORD (ver docs/despliegue.md).
+      POSTGRES_PASSWORD: ${ALMA_DB_PASSWORD:-alma}
       POSTGRES_DB: alma
     volumes:
       - alma_pgdata:/var/lib/postgresql/data
@@ -24,9 +25,14 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+psycopg2://alma:alma@db:5432/alma
+      DATABASE_URL: postgresql+psycopg2://alma:${ALMA_DB_PASSWORD:-alma}@db:5432/alma
+      # desarrollo | produccion. En produccion la API no arranca si queda algún
+      # valor de desarrollo (ver docs/despliegue.md).
+      ALMA_ENTORNO: ${ALMA_ENTORNO:-desarrollo}
       # En producción, definir un valor secreto y aleatorio:
       ALMA_SECRET_KEY: ${ALMA_SECRET_KEY:-dev-secret-cambiar-en-produccion}
+      # Dominios de la app web separados por coma; "*" solo en desarrollo.
+      ALMA_ORIGENES: ${ALMA_ORIGENES:-*}
       # ALMA_PERSISTIR=0 levanta la API sin escribir nada en la base (pruebas).
       ALMA_PERSISTIR: ${ALMA_PERSISTIR:-1}
     depends_on:
