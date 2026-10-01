@@ -1,0 +1,207 @@
+{
+  "umbral": 0.5,
+  "capturas_evaluadas": 51,
+  "cajas_evaluadas": 11,
+  "resumen": {
+    "uso real (todas)": {
+      "marca": {
+        "cobertura": 0.804,
+        "exactitud": 0.927,
+        "ok": 38,
+        "mal": 3,
+        "rechazo": 10,
+        "n": 51
+      },
+      "droga": {
+        "cobertura": 0.843,
+        "exactitud": 1.0,
+        "ok": 43,
+        "mal": 0,
+        "rechazo": 8,
+        "n": 51
+      },
+      "dosis": {
+        "cobertura": 0.818,
+        "exactitud": 1.0,
+        "ok": 36,
+        "mal": 0,
+        "rechazo": 8,
+        "n": 44
+      }
+    },
+    "uso real (no ajustadas)": {
+      "marca": {
+        "cobertura": 0.697,
+        "exactitud": 0.913,
+        "ok": 21,
+        "mal": 2,
+        "rechazo": 10,
+        "n": 33
+      },
+      "droga": {
+        "cobertura": 0.758,
+        "exactitud": 1.0,
+        "ok": 25,
+        "mal": 0,
+        "rechazo": 8,
+        "n": 33
+      },
+      "dosis": {
+        "cobertura": 0.692,
+        "exactitud": 1.0,
+        "ok": 18,
+        "mal": 0,
+        "rechazo": 8,
+        "n": 26
+      }
+    },
+    "uso real (ajustadas)": {
+      "marca": {
+        "cobertura": 1.0,
+        "exactitud": 0.944,
+        "ok": 17,
+        "mal": 1,
+        "rechazo": 0,
+        "n": 18
+      },
+      "droga": {
+        "cobertura": 1.0,
+        "exactitud": 1.0,
+        "ok": 18,
+        "mal": 0,
+        "rechazo": 0,
+        "n": 18
+      },
+      "dosis": {
+        "cobertura": 1.0,
+        "exactitud": 1.0,
+        "ok": 18,
+        "mal": 0,
+        "rechazo": 0,
+        "n": 18
+      }
+    },
+    "94 fotografías": {
+      "marca": {
+        "cobertura": 0.723,
+        "exactitud": 0.853,
+        "ok": 58,
+        "mal": 10,
+        "rechazo": 26,
+        "n": 94
+      },
+      "droga": {
+        "cobertura": 0.677,
+        "exactitud": 0.905,
+        "ok": 57,
+        "mal": 6,
+        "rechazo": 30,
+        "n": 93
+      },
+      "dosis": {
+        "cobertura": 0.75,
+        "exactitud": 1.0,
+        "ok": 45,
+        "mal": 0,
+        "rechazo": 15,
+        "n": 60
+      }
+    }
+  },
+  "por_caja": {
+    "DRENIX": {
+      "marca_mal": 1,
+      "droga_ok": 4,
+      "dosis_ok": 4,
+      "capturas": 4,
+      "marca_rechazo": 3
+    },
+    "ECUAMON": {
+      "marca_mal": 1,
+      "droga_ok": 2,
+      "dosis_ok": 2,
+      "capturas": 2,
+      "marca_ok": 1
+    },
+    "ENANTYUM": {
+      "marca_ok": 8,
+      "droga_ok": 9,
+      "dosis_ok": 9,
+      "capturas": 9,
+      "marca_mal": 1
+    },
+    "LOSACOR": {
+      "marca_ok": 5,
+      "droga_ok": 5,
+      "dosis_ok": 5,
+      "capturas": 5
+    },
+    "MICROSONA": {
+      "marca_ok": 6,
+      "droga_ok": 5,
+      "dosis_ok": 5,
+      "capturas": 6,
+      "droga_rechazo": 1,
+      "dosis_rechazo": 1
+    },
+    "PLATSUL-A": {
+      "marca_ok": 4,
+      "droga_ok": 4,
+      "dosis_nada": 4,
+      "capturas": 4
+    },
+    "POVIRAL": {
+      "marca_ok": 3,
+      "droga_ok": 3,
+      "dosis_nada": 3,
+      "capturas": 3
+    },
+    "RELPAX": {
+      "marca_rechazo": 5,
+      "droga_rechazo": 5,
+      "dosis_rechazo": 5,
+      "capturas": 5
+    },
+    "SINTROM": {
+      "marca_ok": 4,
+      "droga_ok": 4,
+      "dosis_ok": 4,
+      "capturas": 4
+    },
+    "TAFIROL": {
+      "marca_ok": 7,
+      "droga_ok": 7,
+      "dosis_ok": 7,
+      "capturas": 7
+    },
+    "TEZULINA": {
+      "marca_rechazo": 2,
+      "droga_rechazo": 2,
+      "dosis_rechazo": 2,
+      "capturas": 2
+    }
+  },
+  "errores": [
+    {
+      "caja": "DRENIX",
+      "campo": "marca",
+      "leido": "CONTROL",
+      "verdad": "DRENIX AP",
+      "ajustada": false
+    },
+    {
+      "caja": "ECUAMON",
+      "campo": "marca",
+      "leido": "CONTROL",
+      "verdad": "ECUAMON",
+      "ajustada": false
+    },
+    {
+      "caja": "ENANTYUM",
+      "campo": "marca",
+      "leido": "CAL",
+      "verdad": "ENANTYUM",
+      "ajustada": true
+    }
+  ]
+}
