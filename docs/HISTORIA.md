@@ -1002,7 +1002,101 @@ fotografías donde el motor no entrega el texto o el etiquetado no lo señala.
 
 ---
 
-## 21. La base de datos en el flujo real (16-ago-2026)
+## 21. Validación sobre envases no vistos (16-ago-2026)
+
+Todas las cifras anteriores se obtuvieron sobre las 94 fotografías con las que se
+ajustó el sistema. La partición entre desarrollo y prueba mitigaba el problema
+sin eliminarlo: la partición de prueba se consultó en cada iteración para
+comprobar que los cambios generalizaran, y un conjunto que se consulta
+repetidamente deja de ser independiente.
+
+Para responder si el sistema funciona con un envase que nunca vio se reservó un
+conjunto nuevo, con un protocolo explícito: las fotografías se tomaron y se
+etiquetaron antes de ejecutar el sistema sobre ellas, la medición se realizó una
+única vez con el código congelado —queda constancia del commit evaluado— y no se
+ajustó ninguna regla después de ver los resultados.
+
+El conjunto reunió 27 fotografías. Tres correspondían a dispositivos de medición
+de glucosa y no a medicamentos, lo que dejó 24 envases; 19 de ellos de marcas
+ausentes por completo del desarrollo.
+
+| Campo | Desarrollo | Envases no vistos |
+|-------|------------|-------------------|
+| Marca (núcleo) | 85 % | 82 % |
+| Principio activo (exactitud) | 91 % | 75 % |
+| Dosis (cobertura / exactitud) | 74 % / 100 % | 83 % / 100 % |
+
+La dosis no solo conservó la exactitud perfecta sino que ganó cobertura, y la
+marca cayó apenas tres puntos. La identificación completa alcanzó el 39 % de los
+envases, por encima del valor de desarrollo. La caída real se concentró en el
+principio activo, con cinco lecturas incorrectas sobre veinte. Su análisis separa
+dos tipos de error. Unos son genuinos: el nombre de un laboratorio no incluido en
+la lista de exclusiones tomado como principio activo, una palabra genérica del
+envase ("ácido") o la denominación de la forma farmacéutica ("caramelos"). Otros
+son artefactos de etiquetado, en los que el sistema comunicó una forma del
+principio activo distinta de la registrada en la verdad de referencia ("metformina
+clorhidrato" frente a "metformina").
+
+Ninguno se corrigió. Ajustar el sistema mirando este conjunto lo habría
+invalidado como medida de generalización; su corrección requiere incorporar estos
+envases al desarrollo y reservar otros nuevos para la siguiente validación.
+
+Este resultado es el que corresponde citar como medida del desempeño ante
+envases desconocidos. Cabe registrar, además, que entre el inicio de la rama de
+validación flexible y esta medición el modelo no cambió: el CRF y el clasificador
+son los mismos. Lo que mejoró fue el pipeline que los rodea. Sobre las mismas 94
+fotografías, los aciertos de marca pasaron de 51 a 58, los de dosis de 23 a 45
+con las dosis incorrectas reducidas de 2 a 0, y la proporción de escaneos que le
+comunican algo útil a la persona subió del 21 % al 86 %.
+
+## 22. Rediseño de la base de datos: PostgreSQL y migraciones versionadas (16-ago-2026)
+
+La primera versión de la base (sección 12) cumplía su función, pero su revisión
+reveló cuatro problemas. El resultado de cada identificación se aplastaba en tres
+columnas de texto y un indicador, y se perdían la confianza de cada campo y su
+verificación contra el registro, justo los datos que el sistema produce con más
+cuidado. Las tablas se creaban automáticamente al arrancar, un mecanismo que crea
+tablas nuevas pero nunca modifica las existentes, y que lo hace sin aviso. El
+borrado en cascada vivía solo en la capa de la aplicación. Y el desarrollo usaba
+un motor distinto del de producción.
+
+Se adoptó **PostgreSQL** como único motor, en desarrollo y en producción. Sostener
+dos motores obliga a programar contra el mínimo común entre ambos y oculta
+diferencias reales de comportamiento —tipos, restricciones, mayúsculas— hasta el
+despliegue.
+
+El resultado de una identificación se descompuso en una fila por campo, con su
+valor, su confianza y su verificación. Modelarlo como filas y no como columnas
+permite consultar métricas por campo de forma directa y sumar un campo nuevo sin
+alterar el esquema.
+
+El esquema pasó a versionarse con **Alembic**: cada cambio de estructura queda
+registrado en una migración con sus operaciones de aplicación y de reversión. Al
+arrancar, la aplicación ya no crea tablas: comprueba que la base esté al día y,
+si no lo está, se detiene con un mensaje que indica cómo migrarla, en lugar de
+fallar en la primera solicitud.
+
+Las reglas de integridad se trasladaron a la propia base, para que se cumplan aun
+cuando un dato se escriba por fuera de la aplicación: el correo electrónico
+siempre en minúsculas (sin esto, dos cuentas podían diferir solo en una
+mayúscula), conjuntos cerrados de valores mediante restricciones de verificación,
+la confianza acotada entre 0 y 1, y el borrado en cascada definido en las claves
+foráneas. Esto último es lo que garantiza el derecho de supresión de la Ley
+25.326: al eliminar una cuenta desaparece todo lo asociado, sin depender de que
+el código lo recuerde.
+
+El diseño se depuró en los días siguientes con un mismo criterio: lo que no
+responde a un requerimiento no se guarda. Se eliminaron las preferencias de
+accesibilidad, que la aplicación puede sostener en el propio dispositivo, y la
+tabla de medicamentos guardados (sección 23). También se retiró de la base el
+catálogo de medicamentos, que llegó a cargarse como tabla. El catálogo se consulta
+decenas de veces por cada fotografía —una por cada palabra candidata—; resuelto en
+memoria, cada consulta toma microsegundos, y llevarlo a la base habría sumado
+latencia y una segunda copia del mismo dato que mantener sincronizada. Se
+conservó una única fuente de verdad, el archivo maestro, y la base quedó
+reservada a los datos que genera la persona usuaria.
+
+## 23. La base de datos en el flujo real (16-ago-2026)
 
 Hasta esta iteración la base de datos existía y estaba verificada, pero el uso
 cotidiano del sistema no pasaba por ella: las pruebas con la aplicación se
@@ -1018,10 +1112,11 @@ El sistema conserva dos formas de registro que conviene no confundir, porque
 responden a necesidades opuestas.
 
 La **base de datos** guarda lo que le pertenece a la persona usuaria: sus
-identificaciones anteriores. Guarda el resultado estructurado y nada más. No
-existe columna alguna para la imagen ni para el texto
-entregado por el motor óptico, de modo que la minimización de datos sensibles
-(Ley 25.326) es estructural y no depende de recordar aplicarla.
+identificaciones anteriores. En esta iteración guardaba el resultado
+estructurado y nada más: no existía columna alguna para la imagen ni para el
+texto entregado por el motor óptico. La imagen sigue sin poder guardarse, de modo
+que esa protección es estructural; el texto se guardó durante un tiempo para
+diagnosticar los errores reportados y luego se dejó de guardar (sección 24).
 
 El **registro de diagnóstico** en disco, en cambio, conserva el texto crudo del
 motor óptico junto al resultado, y es la herramienta con la que se ajusta el
@@ -1082,7 +1177,70 @@ sistema que maneja datos de salud, cada tabla que se conserva sin uso es
 superficie de exposición y obligación de custodia sin contrapartida. La función
 puede reponerse más adelante si aparece el requerimiento que la justifique.
 
-## 22. Pruebas automatizadas de regresión (oct 2026)
+## 24. Reportes de error y métricas de uso real (17/18-ago-2026)
+
+Las cifras de desempeño del sistema se miden en laboratorio, sobre envases con
+verdad de referencia. Queda sin responder qué ocurre cuando lo usa una persona,
+con su envase, su luz y su pulso. Esta iteración incorporó los dos instrumentos
+para responderlo.
+
+### El reporte de un escaneo incorrecto
+
+La persona puede señalar que una identificación estuvo mal y en qué dato: la
+marca, el principio activo, la dosis o todo. Es la única fuente de verdad de campo
+que tiene el sistema, porque sobre una fotografía real no hay etiqueta salvo que
+alguien la aporte. El dato señalado es un conjunto cerrado y no texto libre: dirige
+el diagnóstico —marca y principio activo apuntan a los modelos, la dosis a las
+reglas de validación— sin abrir la puerta a que la persona escriba datos de su
+medicación. El reporte puede retirarse, porque uno falso ensucia la medición tanto
+como uno que falta, y repetirlo no es un error.
+
+### El texto del OCR pasa a guardarse
+
+Un reporte sin el texto que leyó el motor óptico dice que la identificación falló,
+pero no por qué. La evidencia de que ese texto es imprescindible era concreta: las
+tres fallas detectadas en la primera prueba con la aplicación (sección 20) se
+diagnosticaron leyendo exactamente ese texto. Se decidió entonces guardarlo junto
+a cada escaneo, revirtiendo la decisión anterior con conocimiento de su costo: es
+un dato de salud y puede incluir el nombre impreso del paciente. Lo acotan tres
+medidas: solo se guarda cuando hay una sesión iniciada —la consulta anónima no
+deja rastro—, la escritura en la base puede desactivarse por completo, y el
+titular puede borrarlo todo con su cuenta. La imagen, en cambio, sigue sin poder
+guardarse.
+
+La decisión se revisó al cierre del desarrollo (oct 2026) y se revirtió: el texto
+del OCR **dejó de guardarse**. Las medidas anteriores reducían el riesgo pero no
+lo eliminaban, y se priorizó la minimización de datos sobre la capacidad de
+diagnóstico. La columna se conserva siempre vacía para no alterar el contrato con
+la aplicación; la función que registra un escaneo ya no recibe el texto, de modo
+que no hay forma de pedirle que lo guarde, y una prueba automatizada verifica por
+consulta directa a la base que ninguna fila lo contenga. El costo asumido es que
+un reporte de error indica qué dato falló pero no permite reconstruir por qué.
+
+### Métricas agregadas
+
+Un recorrido nuevo de la interfaz agrega lo que la aplicación ya registra: la
+proporción de escaneos completos, parciales e ilegibles, la cobertura y la
+verificación por campo, cuántas fotografías hacen falta en promedio para una
+identificación completa, y los reportes por campo. Solo devuelve agregados, sin
+ninguna fila individual ni dato que identifique a una persona.
+
+La tasa de reportes debe leerse con una advertencia metodológica: es una cota
+inferior del error, no la tasa de error. Que un escaneo no esté reportado no
+significa que fuera correcto; la persona puede no haberlo reportado o, siendo
+ciega, no haberse enterado de que el dato era incorrecto. Sirve para priorizar qué
+corregir, no para afirmar un porcentaje de acierto.
+
+### Un estado resumido para la aplicación
+
+La respuesta de la interfaz sumó un estado que combina los dos ejes del resultado
+—cuánto se pudo leer y con cuánta certeza— en una sola clave: reconocido, sin
+confirmar, incompleto o ilegible, con su rótulo. Así la aplicación elige cómo
+presentar el resultado sin recombinar los ejes por su cuenta, y la redacción de lo
+que se puede afirmar, que es la parte con riesgo sanitario, se mantiene en un solo
+lugar.
+
+## 25. Pruebas automatizadas de regresión (oct 2026)
 
 A lo largo del desarrollo cada garantía de seguridad se verificó a mano en el
 momento de incorporarla: el porcentaje imposible en un sólido oral, el contenido
@@ -1107,7 +1265,8 @@ segundos y cubre cuatro niveles:
    del texto ya extraído por el motor óptico. La prueba exige cero dosis
    incorrectas sin tolerancia alguna —es una garantía, no una métrica— y que
    ningún campo pierda aciertos ni sume errores respecto de la línea base vigente
-   (marca 58, droga 56, dosis 45). Su función no es evaluar: no reemplaza a los
+   (marca 58, droga 56, dosis 45; el principio activo pasó luego a 57 por la
+   corrección de convención de la sección 26). Su función no es evaluar: no reemplaza a los
    cuadernos de experimentación ni al conjunto reservado, y no debe usarse para
    ajustar el pipeline mirando qué fotografías fallan. Solo advierte cuando algo
    que funcionaba deja de hacerlo.
@@ -1136,7 +1295,7 @@ fallen hasta su corrección) en lugar de corregirse en la misma iteración:
 - Un campo rechazado se registra en la base como verificado contra el registro
   oficial, lo que infla el porcentaje de verificación de las métricas de uso real.
 
-## 23. Evaluación sobre capturas de uso real (oct 2026)
+## 26. Evaluación sobre capturas de uso real (oct 2026)
 
 Las 94 fotografías del conjunto de evaluación se tomaron con el propósito de
 evaluar: buena iluminación, el envase centrado, sin apuro. La aplicación recibe
@@ -1195,6 +1354,32 @@ justifica la regla, y la falla queda documentada como limitación; su mitigació
 natural está en la captura, guiando a la persona para que el encuadre se limite
 al envase.
 
+### Confiabilidad global del sistema
+
+Reunidos los dos conjuntos con verdad de referencia —las 94 fotografías y las 51
+capturas de uso real, 145 casos—, el desempeño del sistema tal como queda al
+cierre de esta etapa se resume en tres medidas sobre el total de datos (marca,
+principio activo y dosis):
+
+| Medida | Valor | Pregunta que responde |
+|--------|-------|-----------------------|
+| Exactitud | **93,6 %** (277 de 296) | Si el sistema comunica un dato, ¿es correcto? |
+| Cobertura | 75,3 % (296 de 393) | De lo que el envase dice, ¿cuánto llega a comunicarse? |
+| Efectividad | 70,5 % (277 de 393) | ¿Cuánto se comunica, y correctamente? |
+
+Por campo, la exactitud es del 100 % en la dosis, 94 % en el principio activo y
+88 % en la marca; ninguna de las 145 identificaciones comunicó una dosis
+incorrecta, resultado que coincide con el de los envases no vistos (sección 21).
+El 87 % de los escaneos le comunica a la persona información útil, y cuando el
+sistema declara un medicamento reconocido, los tres datos son correctos en el
+93 % de los casos.
+
+La distancia entre exactitud y cobertura es la decisión de diseño que atraviesa
+todo el desarrollo: ante la duda, el sistema prefiere pedir otra fotografía antes
+que arriesgar un dato. La lectura de estas cifras debe tener presente el tamaño de
+los conjuntos —una diferencia de pocos casos mueve varios puntos— y que las
+capturas de uso real concentran muchas tomas de pocos envases.
+
 ---
 
 ## Estado actual y próximos pasos
@@ -1203,24 +1388,35 @@ al envase.
 validado con 5 experimentos · corrector v3 (clasificador de léxico) · pipeline
 de inferencia con umbrales y capas de seguridad para la dosis · OCR con
 EasyOCR adoptado tras comparación controlada · evaluación sobre 94 fotos reales
-con partición dev/test · análisis de error por etapa y calibración de umbrales
-sobre evidencia · API HTTP (FastAPI) · base de datos de usuarios (PostgreSQL)
-con minimización de datos sensibles · empaquetado en Docker.
+con partición dev/test, sobre 24 envases no vistos y sobre capturas de uso real ·
+análisis de error por etapa y calibración de umbrales sobre evidencia · API HTTP
+(FastAPI) · base de datos de usuarios (PostgreSQL, esquema versionado) con
+minimización de datos sensibles · reportes de error y métricas de uso · pruebas
+automatizadas de regresión · empaquetado en Docker.
 
-Los tres niveles de certeza, la comunicación de información parcial y la
-combinación de varias tomas (secciones 16 a 18) quedaron implementados, y la base
-de datos está en servicio dentro del recorrido real (sección 21).
+El modelo se considera cerrado en esta etapa: exactitud global del 93,6 %, sin
+dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
 
-**Pendiente**:
-1. Ampliar el dataset maestro. El registro disponible (Vademécum 2018 y PAMI)
-   presenta ausencias que explican la mayor pérdida del principio activo y una
-   parte sustancial de los rechazos de dosis.
-2. Adecuar el simulador de errores de OCR al motor en uso: el generador de datos
-   sintéticos reproduce los errores característicos del OCR clásico, mientras que
-   el motor adoptado presenta un perfil de error distinto. Un primer intento
+**Trabajo futuro**:
+1. **Ampliar el registro de medicamentos.** El registro disponible (Vademécum
+   2018 y listados de PAMI) se compone casi por completo de los medicamentos que
+   cubre PAMI, y sus ausencias explican la mayor pérdida del principio activo y la
+   totalidad de las identificaciones fallidas de envases como RELPAX o TEZULINA.
+   Se identificó una fuente pública que lo resuelve: el buscador de precios de
+   medicamentos del Ministerio de Salud, actualizado diariamente, que cubre todo
+   lo que se comercializa en farmacias —incluidos los envases ausentes del
+   registro actual— con presentaciones en el mismo formato que ya procesa el
+   sistema. Incorporarlo requiere reentrenar el clasificador de léxico y volver a
+   medir.
+2. **Texto de la escena.** Palabras ajenas al envase que coinciden con marcas
+   registradas (sección 26). Su mitigación natural es la captura guiada.
+3. **Ampliar los conjuntos de evaluación**, incluidas fotografías de envases
+   tomadas por terceros, y reservar un nuevo conjunto no visto.
+4. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
    (sección 19) no mejoró los resultados y fue revertido.
-3. Ampliar el conjunto de evaluación: con 28 fotografías en la partición de
-   prueba, cada caso representa 3,6 puntos porcentuales.
-4. Integración con la app Flutter (captura asistida + TTS) — en curso.
-5. Retirar el registro de diagnóstico en disco antes de cualquier despliegue
-   real (sección 21).
+5. **Corregir las tres fallas conocidas** registradas por las pruebas
+   automatizadas (sección 25).
+6. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
+   —desde que la base dejó de guardar el texto del OCR, es el único lugar donde
+   ese texto se conserva— y fijar la configuración de producción (clave de
+   firma, orígenes permitidos).

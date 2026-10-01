@@ -85,12 +85,11 @@ una demostración. `GET /salud` informa el modo en el campo `persistencia`.
 La base de datos **no almacena imágenes**: no hay columna donde ponerlas, la
 foto se procesa en memoria y se descarta.
 
-Sí guarda el **texto crudo del OCR** (`escaneos.texto_ocr`), que es dato de salud
-sensible (Ley 25.326). Se aceptó ese costo porque sin él un reporte de error del
-usuario no permite diagnosticar nada. Está acotado: solo se persiste con sesión
-iniciada, se puede desactivar por completo con `ALMA_PERSISTIR=0`, y
-`DELETE /usuario/cuenta` lo borra en cascada junto con el resto de los datos de
-la persona. El razonamiento completo está en `docs/modelo-datos.md`.
+Tampoco guarda el **texto crudo del OCR**, que es dato de salud sensible
+(Ley 25.326) y puede incluir el nombre del paciente. La columna
+`escaneos.texto_ocr` existe pero queda siempre nula; un test lo verifica. La base
+guarda solo el resultado estructurado, y `DELETE /usuario/cuenta` lo borra en
+cascada. El razonamiento completo está en `docs/modelo-datos.md`.
 
 ```bash
 curl -X POST http://localhost:8000/identificar -F "imagen=@caja.jpeg"
@@ -238,3 +237,27 @@ Metodología:
 - **Partición**: 80/20 **por medicamento** — el test solo contiene medicamentos
   nunca vistos. Los gazetteers se construyen solo con train.
 - **Métrica principal**: F1 a nivel entidad (seqeval) sobre medicamentos no vistos.
+
+## Evaluación
+
+Los notebooks 05 a 11 miden el sistema completo sobre fotos y capturas reales.
+Los resultados quedan en `data/resultados/`.
+
+5. **`05_pipeline.ipynb`** — evaluación end-to-end sintética y efecto del umbral.
+6. **`06_ocr_fotos.ipynb`** — identificación sobre las 94 fotos de
+   `data/fotos/`, con partición dev/test.
+7. **`07_comparacion_ocr.ipynb`** — Tesseract vs EasyOCR sobre las mismas fotos.
+8. **`08_analisis_error.ipynb`** — caché del texto OCR, diagnóstico de en qué
+   etapa se pierde cada campo y curvas de umbral.
+9. **`09_holdout.ipynb`** — validación única sobre 24 envases no vistos.
+10. **`10_confusiones_ocr.ipynb`** — perfil de errores de EasyOCR.
+11. **`11_uso_real.ipynb`** — capturas hechas con la app (texto fuera del repo,
+    en `data/uso_real/`).
+
+El criterio de acierto es único y lo comparten los notebooks y los tests
+(`src/alma_model/evaluacion.py`): marca por núcleo, droga y dosis exactas.
+
+Resultado global (94 fotos + 51 capturas de uso real, umbral 0.50): **exactitud
+93,6 %** sobre todo lo comunicado, cobertura 75,3 %, y **ninguna dosis
+incorrecta**, igual que en los 24 envases no vistos. El detalle está en
+`docs/HISTORIA.md`, secciones 21 y 26.
