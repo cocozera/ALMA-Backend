@@ -218,9 +218,9 @@ async def identificar_endpoint(
     # Desactivado salvo que ALMA_DEBUG_LOG=1. Ver alma_api/debug_log.py.
     debug_log.registrar(texto, conf_ocr, ident)
 
-    # Si hay usuario autenticado se guarda el resultado y el texto crudo del
-    # OCR (necesario para diagnosticar los escaneos reportados como incorrectos).
-    # La imagen NUNCA se persiste.
+    # Si hay usuario autenticado se guarda el resultado estructurado. Ni la imagen
+    # ni el texto crudo del OCR se persisten: el texto es dato de salud y puede
+    # incluir el nombre impreso del paciente (decisión de privacidad, oct 2026).
     # Sin token la consulta es anónima y no deja rastro; con ALMA_PERSISTIR=0
     # tampoco se guarda nada aunque haya sesión (db llega en None).
     if usuario is not None and db is not None:
@@ -230,7 +230,6 @@ async def identificar_endpoint(
                 usuario.id,
                 ident,
                 cantidad_imagenes=len(imagen),
-                texto_ocr=texto,
             )
             db.commit()
         except SQLAlchemyError as e:

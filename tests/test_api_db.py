@@ -105,7 +105,7 @@ class TestHistorial:
         )
         assert escaneo["nivel"] == "completo" and escaneo["confiable"] is True
         assert {c["tipo"] for c in escaneo["campos"]} == {"marca", "droga", "dosis"}
-        assert escaneo["texto_ocr"] == IBUPIRAC
+        assert escaneo["texto_ocr"] is None  # el texto OCR no se guarda
         assert escaneo["reportado_en"] is None
 
     def test_multicaptura_guarda_la_cantidad(self, cliente_db, registrar, ocr_falso, png):
@@ -273,6 +273,29 @@ class TestPrivacidadYEsquema:
             for col in insp.get_columns(tabla):
                 assert "BYTEA" not in str(col["type"]).upper(), (tabla, col["name"])
                 assert col["name"] not in ("imagen", "foto")
+
+    def test_el_texto_ocr_no_se_guarda(
+        self, cliente_db, registrar, ocr_falso, png, db_engine
+    ):
+        # Es dato de salud y puede incluir el nombre impreso del paciente: no se
+        # persiste en ninguna columna, ni con una sola toma ni con varias. Se
+        # verifica por SQL directo, no por la API, para que no dependa de lo que
+        # el endpoint elija mostrar.
+        headers = registrar()
+        con_nombre = IBUPIRAC + " Paciente: Juan Pérez"
+        ocr_falso.extend([con_nombre, con_nombre, con_nombre])
+        _identificar(cliente_db, png, headers)
+        cliente_db.post("/identificar", headers=headers, files=[
+            ("imagen", ("a.png", png, "image/png")),
+            ("imagen", ("b.png", png, "image/png")),
+        ])
+        with db_engine.connect() as con:
+            assert con.execute(text(
+                "SELECT count(*) FROM escaneos WHERE texto_ocr IS NOT NULL"
+            )).scalar() == 0
+            for tabla in ("escaneos", "escaneo_campos"):
+                filas = con.execute(text(f"SELECT * FROM {tabla}")).all()
+                assert filas and not any("Pérez" in str(f) for f in filas)
 
     def test_borrar_la_cuenta_borra_todo_en_cascada(
         self, cliente_db, registrar, ocr_falso, png, db_engine

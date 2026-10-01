@@ -1416,7 +1416,16 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    (sección 19) no mejoró los resultados y fue revertido.
 5. **Corregir las tres fallas conocidas** registradas por las pruebas
    automatizadas (sección 25).
-6. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
+6. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
+   diagnóstico sin volver a guardar el texto del OCR por defecto: una cláusula
+   opcional en la aplicación, desmarcada por defecto y revocable, por la que la
+   persona acepta compartir el texto leído **solo cuando reporta un error**. La
+   aplicación, que ya recibe ese texto en cada identificación, lo enviaría junto
+   con el reporte, y el backend lo guardaría en la columna que hoy queda vacía.
+   No altera las métricas, que se calculan sobre los datos estructurados; la
+   muestra resultante estaría sesgada hacia los errores advertidos, lo que sirve
+   para diagnosticar pero no para estimar la tasa de error.
+7. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
    —desde que la base dejó de guardar el texto del OCR, es el único lugar donde
    ese texto se conserva— y fijar la configuración de producción (clave de
    firma, orígenes permitidos).

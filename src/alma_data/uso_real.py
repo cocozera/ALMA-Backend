@@ -9,8 +9,8 @@
 # Fuentes:
 #   - El registro de diagnóstico (data/debug/escaneos.jsonl), con las pruebas de
 #     la app hechas mientras estuvo activo.
-#   - La tabla escaneos de la base (texto_ocr), con los escaneos de usuarios
-#     autenticados.
+#   - La tabla escaneos de la base (texto_ocr), solo para registros anteriores
+#     a oct 2026: desde entonces la base ya no guarda el texto del OCR.
 #
 # Solo se guarda el TEXTO OCR, nunca la imagen (no existe en ninguna fuente).
 #
@@ -46,7 +46,7 @@ VERDAD_CAJAS = DIR / "verdad_cajas.csv"
 COLUMNAS_CAPTURAS = ["id", "origen", "fecha", "caja_sugerida", "caja", "texto_ocr"]
 COLUMNAS_VERDAD = ["caja", "marca", "droga", "dosis", "usada_para_ajustar", "en_fotos_94"]
 
-# Cajas con las que ya se ajustó el pipeline (sección 19 de la historia: el ®
+# Cajas con las que ya se ajustó el pipeline (sección 20 de la historia: el ®
 # pegado a ENANTYUM, "Amg" de SINTROM, LOSACOR sin unidad). Sobre ellas el
 # pipeline no es independiente y se informan aparte.
 USADAS_PARA_AJUSTAR = {"ENANTYUM", "SINTROM", "LOSACOR"}

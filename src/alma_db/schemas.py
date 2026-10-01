@@ -77,7 +77,8 @@ class EscaneoResp(BaseModel):
     droga: str | None
     dosis: str | None
     campos: list[EscaneoCampoResp]
-    # Texto crudo del OCR: sirve para diagnosticar un escaneo reportado.
+    # En desuso: siempre null en escaneos nuevos (el texto OCR ya no se guarda).
+    # Se mantiene para no cambiar el contrato con la aplicación.
     texto_ocr: str | None
     # Nulos mientras el usuario no haya reportado el escaneo como incorrecto.
     reportado_en: datetime | None

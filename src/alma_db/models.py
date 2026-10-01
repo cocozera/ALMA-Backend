@@ -11,14 +11,12 @@
 # PRIVACIDAD (Ley 25.326, dato de salud sensible): no existe ninguna columna
 # para la imagen; se procesa en memoria y se descarta.
 #
-# El texto crudo del OCR SÍ se persiste, en escaneos.texto_ocr. Es una decisión
-# tomada a conciencia y con un costo: ese texto es dato de salud y puede incluir
-# el nombre impreso del paciente. Se aceptó porque sin él un reporte de error del
-# usuario es un contador y no un diagnóstico: las tres fallas reales que se
-# corrigieron en la prueba con la app ("Enantyum?" con el símbolo pegado, "Amg"
-# por "4mg", LOSACOR sin unidad) se identificaron leyendo exactamente ese texto.
-# El derecho de supresión sigue cubierto: DELETE /usuario/cuenta lo borra todo en
-# cascada.
+# El texto crudo del OCR tampoco se persiste. Durante un tiempo se guardó en
+# escaneos.texto_ocr para diagnosticar los escaneos reportados como incorrectos;
+# se dejó de escribir (oct 2026) porque es dato de salud y puede incluir el nombre
+# impreso del paciente. La columna se conserva, siempre nula para los escaneos
+# nuevos, para no cambiar el contrato con la aplicación ni migrar el esquema.
+# Consecuencia asumida: un reporte de error dice QUÉ falló, no POR QUÉ.
 
 from __future__ import annotations
 
@@ -100,9 +98,8 @@ class Escaneo(Base):
     confiable: Mapped[bool] = mapped_column(default=False)
     # Cuántas fotos se fusionaron para producir este resultado (multi-captura).
     cantidad_imagenes: Mapped[int] = mapped_column(SmallInteger, default=1)
-    # Texto crudo que devolvió el OCR. Es lo que permite diagnosticar un escaneo
-    # que el usuario reportó como incorrecto: sin esto solo se sabe QUE falló,
-    # no POR QUÉ. Ver la advertencia de privacidad en la cabecera.
+    # EN DESUSO: ya no se escribe (ver la cabecera). Queda nula en todo escaneo
+    # nuevo; solo puede tener texto en registros anteriores a la decisión.
     texto_ocr: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # --- Reporte del usuario ("este escaneo estuvo mal") ---

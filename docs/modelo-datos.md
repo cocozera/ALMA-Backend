@@ -174,6 +174,11 @@ La consecuencia asumida es que un reporte de error queda como un **contador**:
 indica qué dato falló, y con eso orienta qué revisar, pero no permite
 reconstruir por qué.
 
+Como trabajo futuro queda la vía intermedia: guardar el texto únicamente en los
+escaneos que la persona reporta como incorrectos, y solo si aceptó compartirlo
+mediante una cláusula opcional y revocable en la aplicación. La app enviaría el
+texto junto con el reporte y se guardaría en `escaneos.texto_ocr`.
+
 ### El reporte del usuario es la única verdad de campo
 
 Las métricas del modelo se miden en laboratorio, sobre 94 envases con verdad
