@@ -89,6 +89,15 @@ class TestDosisHablada:
         numero = dosis.split()[0]
         assert _dosis_hablada(dosis).startswith(numero + " ")
 
+    @pytest.mark.parametrize("dosis, hablada", [
+        ("160/4.5 mcg", "160 y 4.5 microgramos"),
+        ("50/4 mg", "50 y 4 miligramos"),
+        ("100/40/10 mg", "100, 40 y 10 miligramos"),
+    ])
+    def test_dosis_combinada_sin_barra(self, dosis, hablada):
+        # El lector de pantalla leería la barra; las cifras quedan intactas.
+        assert _dosis_hablada(dosis) == hablada
+
     def test_forma_desconocida_queda_intacta(self):
         # Es preferible que el lector pronuncie mal la unidad a alterar un número.
         assert _dosis_hablada("3 comp") == "3 comp"

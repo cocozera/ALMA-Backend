@@ -1414,6 +1414,47 @@ existente. Las pruebas automatizadas verifican que el identificador coincide con
 el del historial, que con él se puede reportar, y que es nulo en los tres casos
 señalados.
 
+
+## 27. Dosis de medicamentos combinados (oct 2026)
+
+Una sesión de prueba con la aplicación, con cuarenta escaneos de envases reales,
+reveló un error que ninguna medición anterior había registrado. En una caja de
+FREVIA, que combina budesonida 160 mcg y formoterol 4,5 mcg, el sistema comunicó
+"fumarato formoterol 160 microgramos": la cifra correspondía a la otra droga.
+Cada campo había superado su validación por separado —el 160 figura en el
+registro como parte de la dosis "160/4,5 mcg"—, pero nada controlaba que la
+cifra comunicada correspondiera a la droga nombrada junto a ella.
+
+El mismo error estaba presente, sin haberse advertido, en el conjunto de 94
+fotografías: en FABOGESIC PLEN (diclofenac 50 mg y pridinol 4 mg) el sistema
+decía "pridinol 50 mg". La medición lo contaba como acierto porque, para los
+medicamentos combinados, la verdad de referencia aceptaba cualquiera de las
+dosis impresas. Es un ejemplo de cómo un criterio de evaluación razonable puede
+ocultar un error que la persona usuaria sí percibiría.
+
+La corrección no intenta decidir a qué droga pertenece cada cifra a partir del
+orden en el registro, porque ese orden no es confiable: MENSALGIN FORTE figura
+como "ibuprofeno+codeína" con la dosis "30/200 mg", invertida respecto de la
+real. En cambio, cuando la marca identificada corresponde a un combinado y la
+cifra leída es solo una parte de su dosis registrada, se comunica la dosis
+combinada completa ("160 y 4,5 microgramos"). Es lo que imprime el envase,
+recuperado del registro y no inventado. No se modifica nada si la cifra es
+también una dosis simple registrada de esa marca, y se rechaza cuando aparece en
+más de una presentación combinada de la misma marca. Para la verbalización, las
+cifras combinadas se unen con "y" en lugar de la barra, que un lector de
+pantalla pronunciaría literalmente.
+
+Medida sobre las 94 fotografías, las 51 capturas de uso real y los 40 escaneos
+de la sesión de prueba, la regla modificó exactamente los dos casos erróneos y
+ningún otro; las cifras de evaluación no cambiaron. La verdad de referencia de
+FABOGESIC PLEN pasó a aceptar la dosis combinada, con la convención de que en un
+combinado la dosis completa también es correcta.
+
+Queda una limitación: si el medicamento no figura en el registro como combinado,
+el error no puede detectarse. Es el caso de NEXT T-FORTE, que sigue comunicando
+"paracetamol 50 mg" cuando la cifra corresponde a la vitamina C. Su solución
+pasa por la ampliación del registro.
+
 ---
 
 ## Estado actual y próximos pasos

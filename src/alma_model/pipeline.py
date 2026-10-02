@@ -164,6 +164,14 @@ def _modelos():
         # de envases distintos (ver fusionar). Se construye con TODAS las filas,
         # también las que no registran dosis.
         drogas_por_marca: dict[str, set] = defaultdict(set)
+        # Dosis registradas por NÚCLEO de la marca (su primera palabra), separadas
+        # en combinadas ("160/4.5 mcg") y simples ("5 mg"). Se usan para no
+        # atribuir a una sola droga una cifra que es parte de un combinado (ver
+        # _ajustar_dosis_combinada). Por núcleo y no por palabra: "NABILA" (5 mg)
+        # y "NABILA D" (5/12.5 mg) comparten núcleo, pero "FACTOR AG" no debe
+        # cruzarse con cualquier otro producto que tenga la palabra "FACTOR".
+        combinadas_por_nucleo: dict[str, set] = defaultdict(set)
+        simples_por_nucleo: dict[str, set] = defaultdict(set)
         with open(MASTER, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 drogas_fila = {
@@ -182,6 +190,13 @@ def _modelos():
                     continue
                 variantes = _variantes_dosis(row["dosis"])
                 unidad, _ = _unidad_y_valores(row["dosis"])
+                nombre = row["nombre_comercial"].split()
+                if nombre:
+                    nucleo = _norm(nombre[0].strip("()[]{},.;:"))
+                    if DOSIS_COMPUESTA_RE.match(_norm_dosis(row["dosis"])):
+                        combinadas_por_nucleo[nucleo].add(row["dosis"])
+                    else:
+                        simples_por_nucleo[nucleo].add(_norm_dosis(row["dosis"]))
                 for palabra in palabras_marca:
                     dosis_por_marca[_norm(palabra)] |= variantes
                     if unidad:
@@ -195,6 +210,8 @@ def _modelos():
         _cache["unidades_por_marca"] = dict(unidades_por_marca)
         _cache["unidades_por_droga"] = dict(unidades_por_droga)
         _cache["drogas_por_marca"] = dict(drogas_por_marca)
+        _cache["combinadas_por_nucleo"] = dict(combinadas_por_nucleo)
+        _cache["simples_por_nucleo"] = dict(simples_por_nucleo)
     return _cache
 
 
@@ -486,6 +503,9 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         )
         if formato_ok and conf_crf >= umbral:
             estado, mensaje = _validar_dosis_semantica(resultado, dosis, texto_ocr)
+            dosis, estado, mensaje = _ajustar_dosis_combinada(
+                resultado, dosis, estado, mensaje
+            )
         else:
             estado = "rechazada"
             mensaje = "No se pudo leer la dosis con claridad, volvé a intentar"
@@ -619,12 +639,15 @@ def fusionar(
     if candidatas:
         campo, texto = max(candidatas, key=lambda c: c[0].confianza)
         estado, mensaje = _validar_dosis_semantica(fusionada, campo.valor, texto)
+        valor, estado, mensaje = _ajustar_dosis_combinada(
+            fusionada, campo.valor, estado, mensaje
+        )
         if estado == "rechazada":
             fusionada.dosis = Campo(None, campo.confianza, campo.texto_ocr)
             fusionada.alertas.append(mensaje)
         else:
             fusionada.dosis = Campo(
-                campo.valor, campo.confianza, campo.texto_ocr,
+                valor, campo.confianza, campo.texto_ocr,
                 verificado=(estado == "verificada"),
             )
             if estado == "sin_verificar":
@@ -697,7 +720,14 @@ def _dosis_hablada(dosis: str) -> str:
     m = UNIDAD_FINAL_RE.match(dosis)
     if not m:
         return dosis
-    return _hablar_unidad(*m.groups()) or dosis
+    numero, unidad = m.groups()
+    # Dosis combinada "160/4.5 mcg": un lector de pantalla leería la barra. Se
+    # dice "160 y 4.5 microgramos" ("100, 40 y 10 miligramos" con tres cifras),
+    # sin tocar ninguna de las cifras.
+    partes = [p.strip() for p in numero.split("/")]
+    if len(partes) > 1 and all(partes):
+        numero = ", ".join(partes[:-1]) + " y " + partes[-1]
+    return _hablar_unidad(numero, unidad) or dosis
 
 
 def _componer_mensaje(r: Identificacion) -> str:
@@ -853,6 +883,55 @@ def _dosis_plausible(
             "volvé a intentar"
         )
     return True, ""
+
+
+def _ajustar_dosis_combinada(
+    resultado: Identificacion, dosis: str, estado: str, mensaje: str
+) -> tuple[str, str, str]:
+    # Dosis de medicamentos combinados: una cifra suelta no se atribuye a una
+    # sola droga cuando es parte de una dosis combinada.
+    #
+    # Falla real (uso de la app, oct 2026): en una caja de FREVIA (budesonida
+    # 160 mcg + formoterol 4,5 mcg) el sistema dijo "fumarato formoterol 160
+    # microgramos": el 160 es de la budesonida. Cada campo pasaba su validación
+    # por separado —el 160 figura en el registro como parte de "160/4.5 mcg"—,
+    # pero nada controlaba que la cifra correspondiera a la droga nombrada. El
+    # mismo error estaba oculto en FABOGESIC PLEN de las 94 fotos ("pridinol
+    # 50 mg", cuando el pridinol es de 4 mg), contado como acierto porque en los
+    # compuestos se aceptaba cualquier dosis impresa.
+    #
+    # Si la marca identificada es un combinado y la cifra leída es SOLO una parte
+    # de su dosis registrada, se comunica la dosis combinada completa: es lo que
+    # imprime el envase, recuperado del registro y no inventado (mismo principio
+    # que _dosis_junto_a_la_marca). No se decide a qué droga pertenece cada cifra
+    # por el orden, porque el registro no es confiable en eso (MENSALGIN FORTE
+    # figura como "ibuprofeno+codeína" con "30/200 mg", al revés de lo real).
+    #
+    # No se toca nada si la cifra también es una dosis simple registrada de esa
+    # marca (NABILA 5 mg frente a NABILA D 5/12.5 mg), ni si ya se leyó la dosis
+    # combinada. Si la cifra aparece en más de una dosis combinada de la marca
+    # (FREVIA 160/4.5 y 80/4.5 comparten el 4.5), se rechaza por ambigua.
+    if estado == "rechazada" or resultado.marca is None or resultado.marca.valor is None:
+        return dosis, estado, mensaje
+    leida = _norm_dosis(dosis)
+    if DOSIS_COMPUESTA_RE.match(leida):
+        return dosis, estado, mensaje
+    m = _modelos()
+    nucleo = _norm(resultado.marca.valor.split()[0])
+    if leida in m["simples_por_nucleo"].get(nucleo, ()):
+        return dosis, estado, mensaje
+    contienen = {
+        combinada for combinada in m["combinadas_por_nucleo"].get(nucleo, ())
+        if leida in _variantes_dosis(combinada) - {_norm_dosis(combinada)}
+    }
+    if not contienen:
+        return dosis, estado, mensaje
+    if len(contienen) > 1:
+        return dosis, "rechazada", (
+            "Es un medicamento combinado y la cifra leída corresponde a más de "
+            "una presentación; volvé a intentar"
+        )
+    return contienen.pop(), "verificada", ""
 
 
 def _validar_dosis_semantica(

@@ -190,3 +190,60 @@ class TestPipelineCompleto:
     def test_palabra_generica_no_es_droga(self, ocr_cache):
         r = identificar(ocr_cache["Toflux.jpeg"])
         assert r.droga is None or r.droga.valor is None or "para" not in r.droga.valor.lower()
+
+
+class TestDosisCombinadas:
+    # Una cifra que es parte de una dosis combinada no se atribuye a una sola
+    # droga: se comunica la dosis combinada completa del registro.
+
+    # Lectura real de una caja de FREVIA en el uso de la app (budesonida 160 mcg
+    # + formoterol 4,5 mcg). Antes de la regla se decía "formoterol 160 mcg".
+    FREVIA = (
+        "120 Inholoolonoa Frevia Budesonida 160 mcg Fumarato de formoterol "
+        "dihidratado 4,5 mcg 160/4,5 micaogromos / Suspensión presurizada para "
+        "inhalacion oral Venta Bajo Receta"
+    )
+
+    def test_frevia_dice_la_dosis_combinada(self):
+        r = identificar(self.FREVIA)
+        assert r.dosis.valor == "160/4.5 mcg"
+        assert r.dosis.verificado
+        assert "160 y 4.5 microgramos" in r.mensaje
+        assert "160 microgramos" not in r.mensaje
+
+    def test_fabogesic_foto_real(self, ocr_cache):
+        # El mismo error estaba oculto en las 94 fotos: "pridinol 50 mg", cuando
+        # el pridinol es de 4 mg y el 50 es del diclofenac.
+        r = identificar(ocr_cache["Fabogesic_Plen.jpeg"])
+        assert r.dosis.valor == "50/4 mg"
+
+    def test_dosis_simple_registrada_no_se_toca(self, ocr_cache):
+        # NABILA 5 mg es nebivolol solo; NABILA D (5/12.5 mg) es otro producto
+        # con el mismo núcleo de marca.
+        r = identificar(ocr_cache["Nabila5.jpeg"])
+        assert r.dosis.valor == "5 mg"
+
+    def test_cifra_ambigua_se_rechaza(self):
+        # El 4,5 está en FREVIA 160/4.5 y en FREVIA 80/4.5: no se sabe cuál es.
+        r = identificar("FREVIA Budesonida Formoterol 4,5 mcg suspension para inhalacion")
+        assert r.dosis is not None and r.dosis.valor is None
+        assert any("combinado" in a for a in r.alertas)
+
+    def test_dosis_combinada_leida_entera_no_cambia(self):
+        r = identificar("FREVIA Budesonida Formoterol 160/4,5 mcg suspension para inhalacion")
+        assert r.dosis.valor in ("160/4.5 mcg", "160/4,5 mcg")
+
+    def test_monodroga_sin_combinados_no_cambia(self):
+        r = identificar("IBUPIRAC Ibuprofeno 600 mg 10 Cápsulas Blandas")
+        assert r.dosis.valor == "600 mg"
+
+    def test_tambien_al_combinar_capturas(self):
+        # La marca puede venir de una foto y la cifra de otra.
+        from alma_model.pipeline import fusionar
+
+        lecturas = [(identificar(t), t) for t in (
+            "Frevia Suspensión presurizada para inhalacion oral",
+            "Budesonida 160 mcg Fumarato de formoterol dihidratado",
+        )]
+        r = fusionar(lecturas)
+        assert r.dosis is None or r.dosis.valor != "160 mcg"
