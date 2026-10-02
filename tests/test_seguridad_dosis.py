@@ -253,3 +253,32 @@ class TestDosisCombinadas:
         )]
         r = fusionar(lecturas)
         assert r.dosis is None or r.dosis.valor != "160 mcg"
+
+
+class TestMarcasCortas:
+    # Marcas de 1 o 2 caracteres ("T4"): se aceptan solo si el texto reproduce un
+    # nombre comercial COMPLETO del registro, nunca la palabra corta sola.
+
+    def test_t4_foto_real(self, ocr_cache):
+        r = identificar(ocr_cache["T4_Montpellier50.jpeg"])
+        assert r.marca.valor == "T4 MONTPELLIER"
+        assert r.dosis.valor == "50 mcg"
+
+    def test_t4_uso_real(self):
+        # Lectura de la app (oct 2026): antes la marca se rechazaba en todas las tomas.
+        r = identificar(
+            "50 comprimidos ranurados T4 Montpellier 125 Levotiroxina Sódica "
+            "125 mcg Venta bajo receta Montpellier"
+        )
+        assert r.marca.valor == "T4 MONTPELLIER"
+        assert "125" not in r.marca.valor  # la cifra es la dosis, no la marca
+
+    @pytest.mark.parametrize("texto", [
+        "IM ampolla diclofenac 75 mg",          # IM = intramuscular
+        "LA dosis habitual paracetamol 500 mg", # LA = artículo
+        "SL comprimidos 1 mg",                  # SL = sublingual
+        "T4 Levotiroxina 50 mcg",               # T4 sin el resto del nombre
+    ])
+    def test_nucleo_corto_solo_no_es_marca(self, texto):
+        r = identificar(texto)
+        assert r.marca is None or r.marca.valor is None or len(r.marca.valor) > 2

@@ -1504,6 +1504,28 @@ cobertura del 75 % al 78 %, sin dosis incorrectas. Las validaciones posteriores
 no cambiaron: "25 ml" en un jarabe se sigue rechazando por ser el contenido del
 envase.
 
+
+## 31. Marcas de uno o dos caracteres (oct 2026)
+
+Para no tomar como marca la basura que el motor óptico extrae de los logotipos
+("SS", "IV"), el sistema descarta las palabras de menos de tres caracteres antes
+de reconocer la marca, y el clasificador de léxico no contiene clases tan
+breves. La consecuencia era que las marcas cuyo núcleo tiene uno o dos caracteres
+no se reconocían nunca: en T4 MONTPELLIER el texto se leía sin errores y la marca
+se rechazaba en todas las tomas.
+
+Aceptar la palabra breve por sí sola habría sido peligroso. Entre los núcleos de
+esa longitud del registro figuran "LA", "IM" (intramuscular), "SL" (sublingual),
+"CO" u "ON", que aparecen en cualquier envase sin designar ninguna marca. La regla
+adoptada exige, en cambio, que el tramo que el modelo de etiquetado señaló como
+marca reproduzca palabra por palabra un nombre comercial completo del registro
+("T4 Montpellier 125"). Es una verificación exacta, sin similitud, y la cifra que
+acompaña al nombre se trata como dosis y no como parte de la marca.
+
+Sobre las 187 lecturas disponibles la regla se activó únicamente en las cajas de
+T4, en todas sus tomas, sin ningún resultado incorrecto. En las 94 fotografías la
+marca pasó de 58 a 59 aciertos.
+
 ---
 
 ## Estado actual y próximos pasos

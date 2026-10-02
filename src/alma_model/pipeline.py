@@ -172,8 +172,16 @@ def _modelos():
         # cruzarse con cualquier otro producto que tenga la palabra "FACTOR".
         combinadas_por_nucleo: dict[str, set] = defaultdict(set)
         simples_por_nucleo: dict[str, set] = defaultdict(set)
+        # Nombres comerciales completos cuyo núcleo tiene 1 o 2 caracteres ("T4
+        # MONTPELLIER 125", "SL B12"). Ver _marca_por_nombre_corto.
+        nombres_cortos: set[tuple[str, ...]] = set()
         with open(MASTER, encoding="utf-8") as f:
             for row in csv.DictReader(f):
+                palabras_nombre = [
+                    _norm(p.strip("()[]{},.;:")) for p in row["nombre_comercial"].split()
+                ]
+                if len(palabras_nombre) >= 2 and len(palabras_nombre[0]) <= 2:
+                    nombres_cortos.add(tuple(palabras_nombre))
                 drogas_fila = {
                     _norm(m) for m in re.split(r"\s*\+\s*", row["principio_activo"])
                     if m.strip()
@@ -212,6 +220,7 @@ def _modelos():
         _cache["drogas_por_marca"] = dict(drogas_por_marca)
         _cache["combinadas_por_nucleo"] = dict(combinadas_por_nucleo)
         _cache["simples_por_nucleo"] = dict(simples_por_nucleo)
+        _cache["nombres_cortos"] = nombres_cortos
     return _cache
 
 
@@ -412,6 +421,35 @@ def _reconocer_entidad(
 
 
 
+def _marca_por_nombre_corto(
+    candidatas: list[tuple[list[str], float]], umbral: float
+) -> Campo | None:
+    # Marcas cuyo núcleo tiene 1 o 2 caracteres, como "T4". El post-filtro de
+    # _reconocer_entidad descarta las palabras de menos de 3 caracteres (para no
+    # tomar basura de logos como "SS" o "IV") y el clasificador no tiene clases
+    # tan cortas, así que estas marcas no salían nunca: en la caja de T4
+    # MONTPELLIER el OCR leía "T4 Montpellier 125" perfecto y la marca se
+    # rechazaba en todas las tomas.
+    #
+    # Aceptar la palabra corta sola sería peligroso: entre los núcleos cortos del
+    # registro están "LA", "IM" (intramuscular), "SL" (sublingual), "CO" u "ON",
+    # que aparecen sueltos en cualquier envase. Por eso se exige que lo que el
+    # CRF marcó como marca reproduzca, palabra por palabra, un nombre comercial
+    # COMPLETO del registro. Es una verificación exacta, sí o no, sin similitud.
+    # Medido sobre 187 lecturas reales: se activa solo en las cajas de T4, sin
+    # ningún falso positivo.
+    nombres = _modelos()["nombres_cortos"]
+    for palabras, conf_crf in candidatas:
+        limpias = [_limpiar_borde(p) for p in palabras]
+        if conf_crf < umbral or tuple(_norm(p) for p in limpias) not in nombres:
+            continue
+        # La cifra que acompaña al nombre ("T4 MONTPELLIER 125") es la dosis, no
+        # parte de la marca que se dice.
+        valor = " ".join(p for p in limpias if not p.isdigit()).upper()
+        return Campo(valor, conf_crf, " ".join(palabras))
+    return None
+
+
 def _elegir_candidata(
     candidatas: list[tuple[list[str], float]], campo: str, umbral: float
 ) -> tuple[str | None, float, str]:
@@ -484,6 +522,11 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         valor, confianza, texto_original = _elegir_candidata(
             entidades[campo], campo, umbral
         )
+        if valor is None and campo == "MARCA":
+            corta = _marca_por_nombre_corto(entidades[campo], umbral)
+            if corta is not None:
+                resultado.marca = corta
+                continue
         setattr(resultado, nombre, Campo(valor, confianza, texto_original))
         if valor is None:
             resultado.alertas.append(

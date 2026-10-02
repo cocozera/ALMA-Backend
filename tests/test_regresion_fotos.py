@@ -30,9 +30,10 @@ from conftest import ROOT
 # Línea base vigente (pipeline al cierre de la rama conexion-bd, umbral 0.50;
 # droga 57/6 desde que se acepta "dexketoprofeno trometamina" en verdad.csv;
 # 57/5 desde que las listas de exclusión valen para los dos campos: TOFLUX;
-# dosis 47/0 desde la limpieza del ruido alrededor de la dosis: SINLIP, TOFLUX).
+# dosis 47/0 desde la limpieza del ruido alrededor de la dosis: SINLIP, TOFLUX;
+# marca 59/10 desde las marcas de núcleo corto por nombre completo: T4).
 LINEA_BASE = {
-    "marca": {"ok": 58, "mal": 10},
+    "marca": {"ok": 59, "mal": 10},
     "droga": {"ok": 57, "mal": 5},
     "dosis": {"ok": 47, "mal": 0},
 }
