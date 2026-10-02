@@ -29,11 +29,12 @@ from conftest import ROOT
 
 # Línea base vigente (pipeline al cierre de la rama conexion-bd, umbral 0.50;
 # droga 57/6 desde que se acepta "dexketoprofeno trometamina" en verdad.csv;
-# 57/5 desde que las listas de exclusión valen para los dos campos: TOFLUX).
+# 57/5 desde que las listas de exclusión valen para los dos campos: TOFLUX;
+# dosis 47/0 desde la limpieza del ruido alrededor de la dosis: SINLIP, TOFLUX).
 LINEA_BASE = {
     "marca": {"ok": 58, "mal": 10},
     "droga": {"ok": 57, "mal": 5},
-    "dosis": {"ok": 45, "mal": 0},
+    "dosis": {"ok": 47, "mal": 0},
 }
 # Dosis comunicadas en cajas cuya verdad no tiene dosis. Hoy es una sola:
 # BETASONE-G-FL "95%", basura de OCR que pasa todas las reglas.

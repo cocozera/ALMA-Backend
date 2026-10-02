@@ -1477,6 +1477,33 @@ comunicar un principio activo falso, y en VENTOLIN la marca correcta reemplazó 
 errores de principio activo sobre las 94 fotografías bajaron de 6 a 5, y la falla
 conocida de TOFLUX dejó de serlo.
 
+
+## 30. Ruido alrededor de la dosis (oct 2026)
+
+De las 138 dosis que el modelo de etiquetado señaló en las 187 lecturas reales
+disponibles, la validación de formato rechazó 20. Algunas eran basura, pero otras
+eran dosis correctas acompañadas de ruido del motor óptico: la ele de "ml" leída
+como "I" o "i" ("25 mI", "2 g/100 mI"), un trazo pegado a la unidad ("25 mgl") o
+palabras que siguen a la dosis ("10 mg 2 0 : <", "2,5 % crema").
+
+La normalización de la dosis incorporó dos pasos, siempre determinísticos y sin
+modificar ninguna cifra: la corrección de esas grafías de la unidad cuando están
+precedidas por un número, y la aceptación de una dosis completa (número y unidad)
+con la que comienza la lectura. Un primer intento, que aceptaba cualquier tramo
+inicial con formato válido, dejó pasar una lectura sin sentido en TRIBIOCORT
+("1 291 / 7 1 20g"): la validación de formato ignora los espacios y unía esas
+cifras sueltas en un número de apariencia legítima. El intento se descartó y se
+agregó, en su lugar, una defensa nueva que también protege la lectura tal cual:
+se rechaza toda dosis con cifras separadas por espacios, una forma que no aparece
+en ninguna dosis real.
+
+Sobre las 187 lecturas el cambio recuperó exactamente tres dosis, las tres
+correctas (SINLIP 10 mg, TOFLUX 2 g/100 ml y ESPIRONOLACTONA 25 mg), y no admitió
+ninguna incorrecta. En las 94 fotografías la dosis pasó de 45 a 47 aciertos y su
+cobertura del 75 % al 78 %, sin dosis incorrectas. Las validaciones posteriores
+no cambiaron: "25 ml" en un jarabe se sigue rechazando por ser el contenido del
+envase.
+
 ---
 
 ## Estado actual y próximos pasos
@@ -1505,15 +1532,21 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    registro actual— con presentaciones en el mismo formato que ya procesa el
    sistema. Incorporarlo requiere reentrenar el clasificador de léxico y volver a
    medir.
-2. **Texto de la escena.** Palabras ajenas al envase que coinciden con marcas
+2. **Dosis expresadas en unidades ("U").** Algunos productos, como las enzimas
+   digestivas, expresan su dosis en unidades de actividad ("4500 U"). El sistema
+   no las reconoce: el registro disponible no contiene ninguna dosis en esa
+   unidad, de modo que el modelo de etiquetado nunca aprendió a identificarlas.
+   Incorporarlas exige ampliar el registro y reentrenar; mientras tanto, la
+   dosis no se comunica y se informa que no pudo leerse.
+3. **Texto de la escena.** Palabras ajenas al envase que coinciden con marcas
    registradas (sección 26). Su mitigación natural es la captura guiada.
-3. **Ampliar los conjuntos de evaluación**, incluidas fotografías de envases
+4. **Ampliar los conjuntos de evaluación**, incluidas fotografías de envases
    tomadas por terceros, y reservar un nuevo conjunto no visto.
-4. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
+5. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
    (sección 19) no mejoró los resultados y fue revertido.
-5. **Corregir las dos fallas conocidas restantes** registradas por las pruebas
+6. **Corregir las dos fallas conocidas restantes** registradas por las pruebas
    automatizadas (sección 25); la tercera se resolvió en la sección 29.
-6. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
+7. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
    diagnóstico sin volver a guardar el texto del OCR por defecto: una cláusula
    opcional en la aplicación, desmarcada por defecto y revocable, por la que la
    persona acepta compartir el texto leído **solo cuando reporta un error**. La
@@ -1522,7 +1555,7 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    No altera las métricas, que se calculan sobre los datos estructurados; la
    muestra resultante estaría sesgada hacia los errores advertidos, lo que sirve
    para diagnosticar pero no para estimar la tasa de error.
-7. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
+8. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
    —desde que la base dejó de guardar el texto del OCR, es el único lugar donde
    ese texto se conserva— y fijar la configuración de producción (clave de
    firma, orígenes permitidos).
