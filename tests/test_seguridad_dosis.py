@@ -181,15 +181,21 @@ class TestPipelineCompleto:
         r = identificar("xq zzk ## 12 ab")
         assert not r.comunicable
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "Falla conocida: en la foto de TOFLUX la palabra 'para' del envase se "
-        "acepta como principio activo ('para para'). PALABRAS_NO_MARCA solo se "
-        "excluye para la marca. Cuando se corrija, este test pasa y hay que "
-        "sacarle el xfail."
-    ))
+    # Antes era una falla conocida (xfail): "para" se excluía solo para la marca.
     def test_palabra_generica_no_es_droga(self, ocr_cache):
         r = identificar(ocr_cache["Toflux.jpeg"])
         assert r.droga is None or r.droga.valor is None or "para" not in r.droga.valor.lower()
+
+    def test_sal_quimica_no_es_marca(self):
+        # Lectura real de VENTOLIN (uso de la app, oct 2026): "base" de "Salbutamol
+        # base" salía como MARCA porque las sales se excluían solo para la droga.
+        texto = (
+            "Ventolin Salbutamol 5 mglml 20 ml Solución para nebulizar Industria "
+            "Argentina Cada 100 mi contiene Salbutamol base (como Sutato de "
+            "Solbutamo 0,509"
+        )
+        r = identificar(texto)
+        assert r.marca is None or r.marca.valor is None or "BASE" not in r.marca.valor.upper()
 
 
 class TestDosisCombinadas:

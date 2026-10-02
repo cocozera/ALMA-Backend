@@ -28,10 +28,11 @@ from alma_model.pipeline import identificar
 from conftest import ROOT
 
 # Línea base vigente (pipeline al cierre de la rama conexion-bd, umbral 0.50;
-# droga 57/6 desde que se acepta "dexketoprofeno trometamina" en verdad.csv).
+# droga 57/6 desde que se acepta "dexketoprofeno trometamina" en verdad.csv;
+# 57/5 desde que las listas de exclusión valen para los dos campos: TOFLUX).
 LINEA_BASE = {
     "marca": {"ok": 58, "mal": 10},
-    "droga": {"ok": 57, "mal": 6},
+    "droga": {"ok": 57, "mal": 5},
     "dosis": {"ok": 45, "mal": 0},
 }
 # Dosis comunicadas en cajas cuya verdad no tiene dosis. Hoy es una sola:

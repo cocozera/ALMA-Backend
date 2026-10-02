@@ -1415,7 +1415,7 @@ el del historial, que con él se puede reportar, y que es nulo en los tres casos
 señalados.
 
 
-## 27. Dosis de medicamentos combinados (oct 2026)
+## 28. Dosis de medicamentos combinados (oct 2026)
 
 Una sesión de prueba con la aplicación, con cuarenta escaneos de envases reales,
 reveló un error que ninguna medición anterior había registrado. En una caja de
@@ -1455,6 +1455,28 @@ el error no puede detectarse. Es el caso de NEXT T-FORTE, que sigue comunicando
 "paracetamol 50 mg" cuando la cifra corresponde a la vitamina C. Su solución
 pasa por la ampliación del registro.
 
+
+## 29. Palabras excluidas en los dos campos (oct 2026)
+
+El sistema descarta tres grupos de palabras que aparecen en los envases pero no
+identifican un medicamento: las sales y modificadores químicos ("sódico",
+"clorhidrato", "base"), los nombres de laboratorio y las palabras genéricas
+("para", "uso", "vía"). Cada lista se había incorporado para corregir una falla
+concreta en un solo campo —las sales para el principio activo, las otras dos para
+la marca—, y la palabra seguía pudiendo colarse por el otro. La sesión de prueba
+con la aplicación lo mostró en VENTOLIN, donde "base" (de "salbutamol base") se
+comunicó como marca; el mismo patrón explicaba una de las fallas conocidas
+registradas por las pruebas automatizadas (sección 25), en la que "para" se
+comunicaba como principio activo de TOFLUX, y el laboratorio tomado como
+principio activo en el conjunto reservado (sección 21).
+
+Las tres listas pasaron a aplicarse a ambos campos. Sobre las 187 lecturas
+disponibles el cambio modificó exactamente dos resultados: TOFLUX dejó de
+comunicar un principio activo falso, y en VENTOLIN la marca correcta reemplazó a
+"base", porque al descartar esa palabra la candidata real quedó primera. Los
+errores de principio activo sobre las 94 fotografías bajaron de 6 a 5, y la falla
+conocida de TOFLUX dejó de serlo.
+
 ---
 
 ## Estado actual y próximos pasos
@@ -1489,8 +1511,8 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    tomadas por terceros, y reservar un nuevo conjunto no visto.
 4. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
    (sección 19) no mejoró los resultados y fue revertido.
-5. **Corregir las tres fallas conocidas** registradas por las pruebas
-   automatizadas (sección 25).
+5. **Corregir las dos fallas conocidas restantes** registradas por las pruebas
+   automatizadas (sección 25); la tercera se resolvió en la sección 29.
 6. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
    diagnóstico sin volver a guardar el texto del OCR por defecto: una cláusula
    opcional en la aplicación, desmarcada por defecto y revocable, por la que la

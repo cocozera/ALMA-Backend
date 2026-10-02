@@ -426,7 +426,12 @@ def _elegir_candidata(
     # gana la de mayor confianza final, que sigue siendo el mínimo entre CRF y
     # clasificador: el criterio conservador no cambia, solo el orden en que se
     # miran las candidatas.
-    excluir = SALES_QUIMICAS if campo == "DROGA" else LABORATORIOS | PALABRAS_NO_MARCA
+    # Las tres listas valen para los dos campos. Antes cada una se aplicaba a un
+    # solo campo y la palabra se colaba por el otro (fallas reales): "base" de
+    # "salbutamol base" salió como MARCA en VENTOLIN, "para" salió como DROGA en
+    # TOFLUX ("para para"), y en el holdout el laboratorio "TRB" salió como droga
+    # de ORAVIL. Ninguna de estas palabras es marca ni principio activo por sí sola.
+    excluir = SALES_QUIMICAS | LABORATORIOS | PALABRAS_NO_MARCA
     mejor: tuple[str, float, str] | None = None
     respaldo: tuple[float, float, str] | None = None
     for palabras, conf_crf in candidatas:
