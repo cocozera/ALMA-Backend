@@ -1414,6 +1414,193 @@ existente. Las pruebas automatizadas verifican que el identificador coincide con
 el del historial, que con él se puede reportar, y que es nulo en los tres casos
 señalados.
 
+
+## 28. Dosis de medicamentos combinados (oct 2026)
+
+Una sesión de prueba con la aplicación, con cuarenta escaneos de envases reales,
+reveló un error que ninguna medición anterior había registrado. En una caja de
+FREVIA, que combina budesonida 160 mcg y formoterol 4,5 mcg, el sistema comunicó
+"fumarato formoterol 160 microgramos": la cifra correspondía a la otra droga.
+Cada campo había superado su validación por separado —el 160 figura en el
+registro como parte de la dosis "160/4,5 mcg"—, pero nada controlaba que la
+cifra comunicada correspondiera a la droga nombrada junto a ella.
+
+El mismo error estaba presente, sin haberse advertido, en el conjunto de 94
+fotografías: en FABOGESIC PLEN (diclofenac 50 mg y pridinol 4 mg) el sistema
+decía "pridinol 50 mg". La medición lo contaba como acierto porque, para los
+medicamentos combinados, la verdad de referencia aceptaba cualquiera de las
+dosis impresas. Es un ejemplo de cómo un criterio de evaluación razonable puede
+ocultar un error que la persona usuaria sí percibiría.
+
+La corrección no intenta decidir a qué droga pertenece cada cifra a partir del
+orden en el registro, porque ese orden no es confiable: MENSALGIN FORTE figura
+como "ibuprofeno+codeína" con la dosis "30/200 mg", invertida respecto de la
+real. En cambio, cuando la marca identificada corresponde a un combinado y la
+cifra leída es solo una parte de su dosis registrada, se comunica la dosis
+combinada completa ("160 y 4,5 microgramos"). Es lo que imprime el envase,
+recuperado del registro y no inventado. No se modifica nada si la cifra es
+también una dosis simple registrada de esa marca, y se rechaza cuando aparece en
+más de una presentación combinada de la misma marca. Para la verbalización, las
+cifras combinadas se unen con "y" en lugar de la barra, que un lector de
+pantalla pronunciaría literalmente.
+
+Medida sobre las 94 fotografías, las 51 capturas de uso real y los 40 escaneos
+de la sesión de prueba, la regla modificó exactamente los dos casos erróneos y
+ningún otro; las cifras de evaluación no cambiaron. La verdad de referencia de
+FABOGESIC PLEN pasó a aceptar la dosis combinada, con la convención de que en un
+combinado la dosis completa también es correcta.
+
+Queda una limitación: si el medicamento no figura en el registro como combinado,
+el error no puede detectarse. Es el caso de NEXT T-FORTE, que sigue comunicando
+"paracetamol 50 mg" cuando la cifra corresponde a la vitamina C. Su solución
+pasa por la ampliación del registro.
+
+
+## 29. Palabras excluidas en los dos campos (oct 2026)
+
+El sistema descarta tres grupos de palabras que aparecen en los envases pero no
+identifican un medicamento: las sales y modificadores químicos ("sódico",
+"clorhidrato", "base"), los nombres de laboratorio y las palabras genéricas
+("para", "uso", "vía"). Cada lista se había incorporado para corregir una falla
+concreta en un solo campo —las sales para el principio activo, las otras dos para
+la marca—, y la palabra seguía pudiendo colarse por el otro. La sesión de prueba
+con la aplicación lo mostró en VENTOLIN, donde "base" (de "salbutamol base") se
+comunicó como marca; el mismo patrón explicaba una de las fallas conocidas
+registradas por las pruebas automatizadas (sección 25), en la que "para" se
+comunicaba como principio activo de TOFLUX, y el laboratorio tomado como
+principio activo en el conjunto reservado (sección 21).
+
+Las tres listas pasaron a aplicarse a ambos campos. Sobre las 187 lecturas
+disponibles el cambio modificó exactamente dos resultados: TOFLUX dejó de
+comunicar un principio activo falso, y en VENTOLIN la marca correcta reemplazó a
+"base", porque al descartar esa palabra la candidata real quedó primera. Los
+errores de principio activo sobre las 94 fotografías bajaron de 6 a 5, y la falla
+conocida de TOFLUX dejó de serlo.
+
+
+## 30. Ruido alrededor de la dosis (oct 2026)
+
+De las 138 dosis que el modelo de etiquetado señaló en las 187 lecturas reales
+disponibles, la validación de formato rechazó 20. Algunas eran basura, pero otras
+eran dosis correctas acompañadas de ruido del motor óptico: la ele de "ml" leída
+como "I" o "i" ("25 mI", "2 g/100 mI"), un trazo pegado a la unidad ("25 mgl") o
+palabras que siguen a la dosis ("10 mg 2 0 : <", "2,5 % crema").
+
+La normalización de la dosis incorporó dos pasos, siempre determinísticos y sin
+modificar ninguna cifra: la corrección de esas grafías de la unidad cuando están
+precedidas por un número, y la aceptación de una dosis completa (número y unidad)
+con la que comienza la lectura. Un primer intento, que aceptaba cualquier tramo
+inicial con formato válido, dejó pasar una lectura sin sentido en TRIBIOCORT
+("1 291 / 7 1 20g"): la validación de formato ignora los espacios y unía esas
+cifras sueltas en un número de apariencia legítima. El intento se descartó y se
+agregó, en su lugar, una defensa nueva que también protege la lectura tal cual:
+se rechaza toda dosis con cifras separadas por espacios, una forma que no aparece
+en ninguna dosis real.
+
+Sobre las 187 lecturas el cambio recuperó exactamente tres dosis, las tres
+correctas (SINLIP 10 mg, TOFLUX 2 g/100 ml y ESPIRONOLACTONA 25 mg), y no admitió
+ninguna incorrecta. En las 94 fotografías la dosis pasó de 45 a 47 aciertos y su
+cobertura del 75 % al 78 %, sin dosis incorrectas. Las validaciones posteriores
+no cambiaron: "25 ml" en un jarabe se sigue rechazando por ser el contenido del
+envase.
+
+
+## 31. Marcas de uno o dos caracteres (oct 2026)
+
+Para no tomar como marca la basura que el motor óptico extrae de los logotipos
+("SS", "IV"), el sistema descarta las palabras de menos de tres caracteres antes
+de reconocer la marca, y el clasificador de léxico no contiene clases tan
+breves. La consecuencia era que las marcas cuyo núcleo tiene uno o dos caracteres
+no se reconocían nunca: en T4 MONTPELLIER el texto se leía sin errores y la marca
+se rechazaba en todas las tomas.
+
+Aceptar la palabra breve por sí sola habría sido peligroso. Entre los núcleos de
+esa longitud del registro figuran "LA", "IM" (intramuscular), "SL" (sublingual),
+"CO" u "ON", que aparecen en cualquier envase sin designar ninguna marca. La regla
+adoptada exige, en cambio, que el tramo que el modelo de etiquetado señaló como
+marca reproduzca palabra por palabra un nombre comercial completo del registro
+("T4 Montpellier 125"). Es una verificación exacta, sin similitud, y la cifra que
+acompaña al nombre se trata como dosis y no como parte de la marca.
+
+Sobre las 187 lecturas disponibles la regla se activó únicamente en las cajas de
+T4, en todas sus tomas, sin ningún resultado incorrecto. En las 94 fotografías la
+marca pasó de 58 a 59 aciertos.
+
+
+## 32. Producto no reconocido (oct 2026)
+
+Cuando no se identificaba ningún dato, el sistema decía siempre "no pude leer el
+envase" y pedía otra fotografía. El análisis de todos esos casos sobre las lecturas
+reales mostró dos situaciones distintas. En unas el motor óptico no había leído
+nada útil, con una confianza de 56 sobre 100 o menos. En otras el texto se había
+leído bien —un sensor de glucosa (SIBIONICS, 95 sobre 100) o un medicamento
+ausente del registro (RELPAX, 94 sobre 100)— y lo que fallaba era el
+reconocimiento. Para estos últimos el mensaje era falso, y la instrucción de
+repetir la foto, inútil.
+
+Cuando no se identifica nada pero el motor leyó con una confianza de al menos 70
+y el texto contiene palabras, el sistema comunica ahora: "Pude leer el envase,
+pero no reconozco el producto. Puede que no sea un medicamento o que no esté en
+el registro que uso". La redacción evita afirmar que el producto no es un
+medicamento, porque puede serlo y faltar en el registro. El umbral deja margen
+respecto de la lectura defectuosa de mayor confianza observada, y ante la duda se
+conserva el mensaje anterior. El estado del resultado no cambia, de modo que la
+aplicación no requiere modificaciones: solo varían el mensaje y el rótulo, que
+pasa a ser "Producto no reconocido".
+
+
+## 33. Ruido de escena en el entrenamiento: un experimento sin resultado favorable (oct 2026)
+
+La falla más frecuente de la sesión de prueba con la aplicación fue el texto de
+lo que rodeaba a la caja: un teclado de fondo cuyas teclas ("control option
+command") terminaron comunicadas como la marca "CONTROL". Una lista de palabras
+excluidas habría resuelto ese caso y ningún otro. Se buscó en cambio una solución
+general y coherente con el enfoque del proyecto: que el modelo aprendiera a
+reconocer el texto ajeno al envase. El generador de datos sintéticos solo
+simulaba la caja, de modo que el modelo de etiquetado nunca había visto texto de
+la escena.
+
+Se agregó al generador la posibilidad de insertar fragmentos de escena
+—palabras comunes, títulos, direcciones, horarios— en una fracción de las
+secuencias de entrenamiento, etiquetados como texto ajeno. El vocabulario se
+eligió genérico y se excluyeron deliberadamente las palabras de las capturas
+reales y las teclas de teclado, para que la medición posterior sobre esas
+capturas no resultara favorecida. Los fragmentos se insertan después de armar
+cada secuencia, con un generador aleatorio propio, de modo que el resto de los
+datos es idéntico; se verificó que, sin ruido, el generador reproduce byte a byte
+los datos originales. Se entrenaron dos modelos con los mismos hiperparámetros,
+uno con los datos de siempre (control) y otro con un 30 % de secuencias con
+ruido de escena.
+
+En datos sintéticos el resultado fue el esperado: ante el mismo conjunto de
+prueba con ruido de escena, el modelo de control obtuvo un F1 de 0,897 y el
+nuevo, 0,962, sin pérdida apreciable en la prueba original (0,970 frente a
+0,968). En datos reales, en cambio, no hubo mejora. Sobre las 94 fotografías el
+modelo nuevo perdió una marca y dos principios activos correctos y sumó dos
+errores de principio activo; sobre las capturas de uso real comunicó "CONTROL"
+en dos casos en que el modelo de control no lo hacía, y la cantidad de falsas
+advertencias de envases distintos no varió. La explicación más probable es el
+peso que el modelo asigna a que una palabra figure entre las marcas registradas:
+el vocabulario genérico casi no compartía palabras con ese registro, de modo que
+el modelo aprendió a descartar el ruido sintético pero no el real. Construir
+ruido que reproduzca ese caso sin ajustar el modelo a las capturas con que se lo
+evalúa no resultó viable en esta etapa.
+
+El modelo no se adoptó. El código del generador se conservó como opción
+desactivada por defecto, junto con el cuaderno del experimento, y el texto de la
+escena se mantiene como limitación documentada, cuya mitigación natural es la
+captura guiada.
+
+El experimento dejó además una observación metodológica: reentrenar con los
+mismos datos y los mismos hiperparámetros no reproduce exactamente el modelo en
+uso. El modelo de control difiere del de producción en algunos resultados (dos
+principios activos más correctos sobre las 94 fotografías, y algunas diferencias
+en otros campos), probablemente por cambios de versión en las bibliotecas desde
+su entrenamiento original. No se reemplazó el modelo por esa diferencia, porque
+elegir entre modelos mirando el mismo conjunto de evaluación sería sobreajustar,
+pero queda registrado que el entrenamiento no es enteramente reproducible entre
+entornos.
+
 ---
 
 ## Estado actual y próximos pasos
@@ -1442,15 +1629,22 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    registro actual— con presentaciones en el mismo formato que ya procesa el
    sistema. Incorporarlo requiere reentrenar el clasificador de léxico y volver a
    medir.
-2. **Texto de la escena.** Palabras ajenas al envase que coinciden con marcas
-   registradas (sección 26). Su mitigación natural es la captura guiada.
-3. **Ampliar los conjuntos de evaluación**, incluidas fotografías de envases
+2. **Dosis expresadas en unidades ("U").** Algunos productos, como las enzimas
+   digestivas, expresan su dosis en unidades de actividad ("4500 U"). El sistema
+   no las reconoce: el registro disponible no contiene ninguna dosis en esa
+   unidad, de modo que el modelo de etiquetado nunca aprendió a identificarlas.
+   Incorporarlas exige ampliar el registro y reentrenar; mientras tanto, la
+   dosis no se comunica y se informa que no pudo leerse.
+3. **Texto de la escena.** Palabras ajenas al envase que coinciden con marcas
+   registradas (sección 26). Enseñárselo al modelo con ruido sintético no dio
+   resultado (sección 33); su mitigación natural es la captura guiada.
+4. **Ampliar los conjuntos de evaluación**, incluidas fotografías de envases
    tomadas por terceros, y reservar un nuevo conjunto no visto.
-4. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
+5. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
    (sección 19) no mejoró los resultados y fue revertido.
-5. **Corregir las tres fallas conocidas** registradas por las pruebas
-   automatizadas (sección 25).
-6. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
+6. **Corregir las dos fallas conocidas restantes** registradas por las pruebas
+   automatizadas (sección 25); la tercera se resolvió en la sección 29.
+7. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
    diagnóstico sin volver a guardar el texto del OCR por defecto: una cláusula
    opcional en la aplicación, desmarcada por defecto y revocable, por la que la
    persona acepta compartir el texto leído **solo cuando reporta un error**. La
@@ -1459,7 +1653,7 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    No altera las métricas, que se calculan sobre los datos estructurados; la
    muestra resultante estaría sesgada hacia los errores advertidos, lo que sirve
    para diagnosticar pero no para estimar la tasa de error.
-7. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
+8. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
    —desde que la base dejó de guardar el texto del OCR, es el único lugar donde
    ese texto se conserva— y fijar la configuración de producción (clave de
    firma, orígenes permitidos).

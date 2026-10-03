@@ -164,8 +164,24 @@ def _modelos():
         # de envases distintos (ver fusionar). Se construye con TODAS las filas,
         # también las que no registran dosis.
         drogas_por_marca: dict[str, set] = defaultdict(set)
+        # Dosis registradas por NÚCLEO de la marca (su primera palabra), separadas
+        # en combinadas ("160/4.5 mcg") y simples ("5 mg"). Se usan para no
+        # atribuir a una sola droga una cifra que es parte de un combinado (ver
+        # _ajustar_dosis_combinada). Por núcleo y no por palabra: "NABILA" (5 mg)
+        # y "NABILA D" (5/12.5 mg) comparten núcleo, pero "FACTOR AG" no debe
+        # cruzarse con cualquier otro producto que tenga la palabra "FACTOR".
+        combinadas_por_nucleo: dict[str, set] = defaultdict(set)
+        simples_por_nucleo: dict[str, set] = defaultdict(set)
+        # Nombres comerciales completos cuyo núcleo tiene 1 o 2 caracteres ("T4
+        # MONTPELLIER 125", "SL B12"). Ver _marca_por_nombre_corto.
+        nombres_cortos: set[tuple[str, ...]] = set()
         with open(MASTER, encoding="utf-8") as f:
             for row in csv.DictReader(f):
+                palabras_nombre = [
+                    _norm(p.strip("()[]{},.;:")) for p in row["nombre_comercial"].split()
+                ]
+                if len(palabras_nombre) >= 2 and len(palabras_nombre[0]) <= 2:
+                    nombres_cortos.add(tuple(palabras_nombre))
                 drogas_fila = {
                     _norm(m) for m in re.split(r"\s*\+\s*", row["principio_activo"])
                     if m.strip()
@@ -182,6 +198,13 @@ def _modelos():
                     continue
                 variantes = _variantes_dosis(row["dosis"])
                 unidad, _ = _unidad_y_valores(row["dosis"])
+                nombre = row["nombre_comercial"].split()
+                if nombre:
+                    nucleo = _norm(nombre[0].strip("()[]{},.;:"))
+                    if DOSIS_COMPUESTA_RE.match(_norm_dosis(row["dosis"])):
+                        combinadas_por_nucleo[nucleo].add(row["dosis"])
+                    else:
+                        simples_por_nucleo[nucleo].add(_norm_dosis(row["dosis"]))
                 for palabra in palabras_marca:
                     dosis_por_marca[_norm(palabra)] |= variantes
                     if unidad:
@@ -195,6 +218,9 @@ def _modelos():
         _cache["unidades_por_marca"] = dict(unidades_por_marca)
         _cache["unidades_por_droga"] = dict(unidades_por_droga)
         _cache["drogas_por_marca"] = dict(drogas_por_marca)
+        _cache["combinadas_por_nucleo"] = dict(combinadas_por_nucleo)
+        _cache["simples_por_nucleo"] = dict(simples_por_nucleo)
+        _cache["nombres_cortos"] = nombres_cortos
     return _cache
 
 
@@ -224,6 +250,10 @@ class Identificacion:
     # Distinguirlas importa porque piden acciones opuestas al usuario (repetir la
     # foto vs. escuchar el dato con una salvedad).
     advertencias: list[str] = field(default_factory=list)
+    # El motor óptico leyó texto con buena confianza, aunque no se haya podido
+    # identificar nada. Lo informa quien tiene la confianza del OCR (la API, ver
+    # marcar_lectura_clara); el pipeline solo recibe el texto.
+    lectura_clara: bool = False
 
     @property
     def confiable(self) -> bool:
@@ -260,6 +290,8 @@ class Identificacion:
         # la misma razón que `mensaje`: la redacción de lo que se puede afirmar
         # y lo que no es la parte con riesgo sanitario, y conviene en un solo
         # lugar en vez de repetida en cada cliente.
+        if self.estado == "ilegible" and self.lectura_clara:
+            return "Producto no reconocido"
         return {
             "reconocido": "Medicamento reconocido",
             "sin_confirmar": "Reconocido, sin confirmar",
@@ -395,6 +427,35 @@ def _reconocer_entidad(
 
 
 
+def _marca_por_nombre_corto(
+    candidatas: list[tuple[list[str], float]], umbral: float
+) -> Campo | None:
+    # Marcas cuyo núcleo tiene 1 o 2 caracteres, como "T4". El post-filtro de
+    # _reconocer_entidad descarta las palabras de menos de 3 caracteres (para no
+    # tomar basura de logos como "SS" o "IV") y el clasificador no tiene clases
+    # tan cortas, así que estas marcas no salían nunca: en la caja de T4
+    # MONTPELLIER el OCR leía "T4 Montpellier 125" perfecto y la marca se
+    # rechazaba en todas las tomas.
+    #
+    # Aceptar la palabra corta sola sería peligroso: entre los núcleos cortos del
+    # registro están "LA", "IM" (intramuscular), "SL" (sublingual), "CO" u "ON",
+    # que aparecen sueltos en cualquier envase. Por eso se exige que lo que el
+    # CRF marcó como marca reproduzca, palabra por palabra, un nombre comercial
+    # COMPLETO del registro. Es una verificación exacta, sí o no, sin similitud.
+    # Medido sobre 187 lecturas reales: se activa solo en las cajas de T4, sin
+    # ningún falso positivo.
+    nombres = _modelos()["nombres_cortos"]
+    for palabras, conf_crf in candidatas:
+        limpias = [_limpiar_borde(p) for p in palabras]
+        if conf_crf < umbral or tuple(_norm(p) for p in limpias) not in nombres:
+            continue
+        # La cifra que acompaña al nombre ("T4 MONTPELLIER 125") es la dosis, no
+        # parte de la marca que se dice.
+        valor = " ".join(p for p in limpias if not p.isdigit()).upper()
+        return Campo(valor, conf_crf, " ".join(palabras))
+    return None
+
+
 def _elegir_candidata(
     candidatas: list[tuple[list[str], float]], campo: str, umbral: float
 ) -> tuple[str | None, float, str]:
@@ -409,7 +470,12 @@ def _elegir_candidata(
     # gana la de mayor confianza final, que sigue siendo el mínimo entre CRF y
     # clasificador: el criterio conservador no cambia, solo el orden en que se
     # miran las candidatas.
-    excluir = SALES_QUIMICAS if campo == "DROGA" else LABORATORIOS | PALABRAS_NO_MARCA
+    # Las tres listas valen para los dos campos. Antes cada una se aplicaba a un
+    # solo campo y la palabra se colaba por el otro (fallas reales): "base" de
+    # "salbutamol base" salió como MARCA en VENTOLIN, "para" salió como DROGA en
+    # TOFLUX ("para para"), y en el holdout el laboratorio "TRB" salió como droga
+    # de ORAVIL. Ninguna de estas palabras es marca ni principio activo por sí sola.
+    excluir = SALES_QUIMICAS | LABORATORIOS | PALABRAS_NO_MARCA
     mejor: tuple[str, float, str] | None = None
     respaldo: tuple[float, float, str] | None = None
     for palabras, conf_crf in candidatas:
@@ -462,6 +528,11 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         valor, confianza, texto_original = _elegir_candidata(
             entidades[campo], campo, umbral
         )
+        if valor is None and campo == "MARCA":
+            corta = _marca_por_nombre_corto(entidades[campo], umbral)
+            if corta is not None:
+                resultado.marca = corta
+                continue
         setattr(resultado, nombre, Campo(valor, confianza, texto_original))
         if valor is None:
             resultado.alertas.append(
@@ -486,6 +557,9 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         )
         if formato_ok and conf_crf >= umbral:
             estado, mensaje = _validar_dosis_semantica(resultado, dosis, texto_ocr)
+            dosis, estado, mensaje = _ajustar_dosis_combinada(
+                resultado, dosis, estado, mensaje
+            )
         else:
             estado = "rechazada"
             mensaje = "No se pudo leer la dosis con claridad, volvé a intentar"
@@ -619,12 +693,15 @@ def fusionar(
     if candidatas:
         campo, texto = max(candidatas, key=lambda c: c[0].confianza)
         estado, mensaje = _validar_dosis_semantica(fusionada, campo.valor, texto)
+        valor, estado, mensaje = _ajustar_dosis_combinada(
+            fusionada, campo.valor, estado, mensaje
+        )
         if estado == "rechazada":
             fusionada.dosis = Campo(None, campo.confianza, campo.texto_ocr)
             fusionada.alertas.append(mensaje)
         else:
             fusionada.dosis = Campo(
-                campo.valor, campo.confianza, campo.texto_ocr,
+                valor, campo.confianza, campo.texto_ocr,
                 verificado=(estado == "verificada"),
             )
             if estado == "sin_verificar":
@@ -697,7 +774,34 @@ def _dosis_hablada(dosis: str) -> str:
     m = UNIDAD_FINAL_RE.match(dosis)
     if not m:
         return dosis
-    return _hablar_unidad(*m.groups()) or dosis
+    numero, unidad = m.groups()
+    # Dosis combinada "160/4.5 mcg": un lector de pantalla leería la barra. Se
+    # dice "160 y 4.5 microgramos" ("100, 40 y 10 miligramos" con tres cifras),
+    # sin tocar ninguna de las cifras.
+    partes = [p.strip() for p in numero.split("/")]
+    if len(partes) > 1 and all(partes):
+        numero = ", ".join(partes[:-1]) + " y " + partes[-1]
+    return _hablar_unidad(numero, unidad) or dosis
+
+
+# Lectura clara del motor óptico
+#
+# Cuando no se identificó nada, "no pude leer el envase" es falso si el texto se
+# leyó bien y lo que falta es reconocer el producto: un sensor de glucosa
+# (SIBIONICS, OCR 95/100) o un medicamento ausente del registro (RELPAX, 94/100).
+# En las 187 lecturas reales, toda la basura del OCR quedó en 56/100 o menos y
+# esos casos por encima de 80: el umbral de 70 deja margen, y ante la duda se
+# mantiene el mensaje de siempre, que también es seguro.
+UMBRAL_LECTURA_CLARA = 70.0
+PALABRA_LEGIBLE = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}")
+
+
+def marcar_lectura_clara(ident: Identificacion, texto: str, confianza_ocr: float) -> None:
+    # Confianza alta del OCR y al menos una palabra: un texto vacío con
+    # confianza alta no es una lectura.
+    ident.lectura_clara = (
+        confianza_ocr >= UMBRAL_LECTURA_CLARA and bool(PALABRA_LEGIBLE.search(texto))
+    )
 
 
 def _componer_mensaje(r: Identificacion) -> str:
@@ -706,6 +810,14 @@ def _componer_mensaje(r: Identificacion) -> str:
     dosis = r.dosis.valor if r.dosis and r.dosis.valor else None
 
     if not (marca or droga or dosis):
+        if r.lectura_clara:
+            # El texto se leyó bien y no corresponde a nada del registro: pedir
+            # otra foto sería inútil. No se afirma que no sea un medicamento,
+            # porque puede serlo y faltar en el registro (RELPAX, TEZULINA).
+            return (
+                "Pude leer el envase, pero no reconozco el producto. Puede que no "
+                "sea un medicamento o que no esté en el registro que uso."
+            )
         return (
             "No pude leer el envase. Probá de nuevo enfocando el frente de la caja."
         )
@@ -853,6 +965,55 @@ def _dosis_plausible(
             "volvé a intentar"
         )
     return True, ""
+
+
+def _ajustar_dosis_combinada(
+    resultado: Identificacion, dosis: str, estado: str, mensaje: str
+) -> tuple[str, str, str]:
+    # Dosis de medicamentos combinados: una cifra suelta no se atribuye a una
+    # sola droga cuando es parte de una dosis combinada.
+    #
+    # Falla real (uso de la app, oct 2026): en una caja de FREVIA (budesonida
+    # 160 mcg + formoterol 4,5 mcg) el sistema dijo "fumarato formoterol 160
+    # microgramos": el 160 es de la budesonida. Cada campo pasaba su validación
+    # por separado —el 160 figura en el registro como parte de "160/4.5 mcg"—,
+    # pero nada controlaba que la cifra correspondiera a la droga nombrada. El
+    # mismo error estaba oculto en FABOGESIC PLEN de las 94 fotos ("pridinol
+    # 50 mg", cuando el pridinol es de 4 mg), contado como acierto porque en los
+    # compuestos se aceptaba cualquier dosis impresa.
+    #
+    # Si la marca identificada es un combinado y la cifra leída es SOLO una parte
+    # de su dosis registrada, se comunica la dosis combinada completa: es lo que
+    # imprime el envase, recuperado del registro y no inventado (mismo principio
+    # que _dosis_junto_a_la_marca). No se decide a qué droga pertenece cada cifra
+    # por el orden, porque el registro no es confiable en eso (MENSALGIN FORTE
+    # figura como "ibuprofeno+codeína" con "30/200 mg", al revés de lo real).
+    #
+    # No se toca nada si la cifra también es una dosis simple registrada de esa
+    # marca (NABILA 5 mg frente a NABILA D 5/12.5 mg), ni si ya se leyó la dosis
+    # combinada. Si la cifra aparece en más de una dosis combinada de la marca
+    # (FREVIA 160/4.5 y 80/4.5 comparten el 4.5), se rechaza por ambigua.
+    if estado == "rechazada" or resultado.marca is None or resultado.marca.valor is None:
+        return dosis, estado, mensaje
+    leida = _norm_dosis(dosis)
+    if DOSIS_COMPUESTA_RE.match(leida):
+        return dosis, estado, mensaje
+    m = _modelos()
+    nucleo = _norm(resultado.marca.valor.split()[0])
+    if leida in m["simples_por_nucleo"].get(nucleo, ()):
+        return dosis, estado, mensaje
+    contienen = {
+        combinada for combinada in m["combinadas_por_nucleo"].get(nucleo, ())
+        if leida in _variantes_dosis(combinada) - {_norm_dosis(combinada)}
+    }
+    if not contienen:
+        return dosis, estado, mensaje
+    if len(contienen) > 1:
+        return dosis, "rechazada", (
+            "Es un medicamento combinado y la cifra leída corresponde a más de "
+            "una presentación; volvé a intentar"
+        )
+    return contienen.pop(), "verificada", ""
 
 
 def _validar_dosis_semantica(

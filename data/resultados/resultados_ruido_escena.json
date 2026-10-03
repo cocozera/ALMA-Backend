@@ -1,0 +1,177 @@
+{
+  "p_escena": 0.3,
+  "c1": 0.00235,
+  "c2": 0.00244,
+  "sintetico": {
+    "produccion": {
+      "f1_test": 0.9701,
+      "f1_test_con_escena": 0.8954
+    },
+    "control": {
+      "f1_test": 0.9699,
+      "f1_test_con_escena": 0.8967
+    },
+    "escena": {
+      "f1_test": 0.968,
+      "f1_test_con_escena": 0.9616
+    }
+  },
+  "fotos_94": {
+    "marca": {
+      "control ok/mal": [
+        58,
+        10
+      ],
+      "escena ok/mal": [
+        57,
+        10
+      ]
+    },
+    "droga": {
+      "control ok/mal": [
+        59,
+        5
+      ],
+      "escena ok/mal": [
+        57,
+        7
+      ]
+    },
+    "dosis": {
+      "control ok/mal": [
+        46,
+        0
+      ],
+      "escena ok/mal": [
+        47,
+        0
+      ]
+    }
+  },
+  "envases_distintos": {
+    "control": 4,
+    "escena": 4
+  },
+  "cambios": [
+    {
+      "lectura": "94:Corega.jpeg",
+      "campo": "marca",
+      "control": "TABS",
+      "escena": "TRIPLE"
+    },
+    {
+      "lectura": "94:DELTAR.jpeg",
+      "campo": "droga",
+      "control": "prednisolona",
+      "escena": "prednisolona fenilefrina"
+    },
+    {
+      "lectura": "94:Damsel.jpeg",
+      "campo": "dosis",
+      "control": "0,03 mg",
+      "escena": "3 mg"
+    },
+    {
+      "lectura": "94:Frenaler_Cort.jpeg",
+      "campo": "droga",
+      "control": "betametasona",
+      "escena": "desloratadina"
+    },
+    {
+      "lectura": "94:Neumoterol400.jpeg",
+      "campo": "droga",
+      "control": "budesonide",
+      "escena": "formoterol"
+    },
+    {
+      "lectura": "94:Nor2.jpeg",
+      "campo": "droga",
+      "control": "fenazopiridina",
+      "escena": "NORFLOXACINA"
+    },
+    {
+      "lectura": "94:OXA50.jpeg",
+      "campo": "droga",
+      "control": "DICLOFENAC",
+      "escena": null
+    },
+    {
+      "lectura": "94:OravilCB.jpeg",
+      "campo": "droga",
+      "control": null,
+      "escena": "VITAMINA"
+    },
+    {
+      "lectura": "94:OravilCB.jpeg",
+      "campo": "dosis",
+      "control": null,
+      "escena": "100.000 Ui"
+    },
+    {
+      "lectura": "94:Pausafren-t.jpeg",
+      "campo": "dosis",
+      "control": "15 mg",
+      "escena": "500 mg"
+    },
+    {
+      "lectura": "94:Systane.jpeg",
+      "campo": "marca",
+      "control": "SYSTANE",
+      "escena": null
+    },
+    {
+      "lectura": "94:T-FORTE.jpeg",
+      "campo": "dosis",
+      "control": "650 mg",
+      "escena": "50 mg"
+    },
+    {
+      "lectura": "uso:DRENIX",
+      "campo": "marca",
+      "control": null,
+      "escena": "CONTROL"
+    },
+    {
+      "lectura": "uso:ECUAMON",
+      "campo": "marca",
+      "control": null,
+      "escena": "CONTROL"
+    },
+    {
+      "lectura": "uso:VARIAS",
+      "campo": "marca",
+      "control": "ENANTYUM",
+      "escena": "PLATSUL-A"
+    },
+    {
+      "lectura": "prueba",
+      "campo": "dosis",
+      "control": "4mg",
+      "escena": null
+    },
+    {
+      "lectura": "prueba",
+      "campo": "marca",
+      "control": "PONSTIL FORTE",
+      "escena": "PONSTIL FORTE ácido"
+    },
+    {
+      "lectura": "prueba",
+      "campo": "marca",
+      "control": null,
+      "escena": "PONSTIL FORTE ácido"
+    },
+    {
+      "lectura": "prueba",
+      "campo": "droga",
+      "control": "VITAMINA",
+      "escena": null
+    },
+    {
+      "lectura": "prueba",
+      "campo": "marca",
+      "control": "PONSTIL FORTE",
+      "escena": "PONSTIL FORTE ácido"
+    }
+  ]
+}

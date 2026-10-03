@@ -300,6 +300,93 @@ def noise_segments(row: dict, rng: random.Random) -> list[list[tuple[str, str]]]
     return [o_seg(tokens) for tokens in rng.sample(pool, k)]
 
 
+# Ruido de escena
+#
+# Texto que no pertenece a la caja pero entra en la foto: lo que hay alrededor
+# cuando la persona fotografía el envase sobre una mesa, un escritorio o una
+# biblioteca. El generador original solo simulaba la caja, y el CRF nunca vio
+# texto ajeno: ante una palabra con forma de marca al comienzo de la lectura la
+# etiquetaba como marca (falla real del uso de la app: el teclado de fondo,
+# "control option command", terminó comunicado como la marca "CONTROL").
+#
+# El vocabulario es GENÉRICO a propósito y no incluye las palabras de las
+# capturas reales (ni teclas de teclado): si se entrenara con ellas y luego se
+# midiera sobre esas mismas capturas, la mejora estaría inflada. Lo que se
+# quiere saber es si el modelo aprende a reconocer texto fuera de contexto.
+
+PALABRAS_DE_ESCENA = [
+    "cuaderno", "agenda", "factura", "recibo", "ticket", "cocina", "living",
+    "libro", "capítulo", "edición", "novela", "revista", "diario", "noticias",
+    "deportes", "clima", "receta", "ingredientes", "horno", "heladera",
+    "oferta", "promoción", "descuento", "total", "subtotal", "cuenta", "saldo",
+    "tarjeta", "banco", "colegio", "escuela", "nombre", "fecha", "firma",
+    "mensaje", "correo", "página", "índice", "tema", "grupo", "equipo",
+    "proyecto", "trabajo", "reunión", "turno", "consultorio", "sala", "espera",
+    "entrada", "salida", "ascensor", "baño", "cerrado", "abierto", "empuje",
+    "tire", "silencio", "bienvenidos", "gracias", "importante", "atención",
+    "cargador", "batería", "pantalla", "volumen", "canal", "menú",
+    "inicio", "atrás", "siguiente", "aceptar", "cancelar", "nuevo", "guardar",
+    "leche", "azúcar", "café", "yerba", "galletitas", "aceite", "harina",
+    "jabón", "detergente", "lavandina", "toalla", "papel", "pañuelos",
+]
+TITULO_DE_ESCENA = [
+    "El", "La", "Los", "Las", "Un", "Una", "Del", "Primer", "Gran", "Nuevo",
+    "Viaje", "Camino", "Ciudad", "Noche", "Mar", "Tiempo", "Casa", "Jardín",
+    "Secreto", "Historia", "Memorias", "Sombra", "Luz", "Invierno", "Verano",
+]
+CALLES = ["Av.", "Avenida", "Calle", "Pasaje", "Bv."]
+NOMBRES_CALLE = [
+    "Rivadavia", "Corrientes", "Belgrano", "Sarmiento", "Mitre", "San Martín",
+    "Independencia", "Libertador", "Callao", "Córdoba", "Santa Fe", "Pueyrredón",
+]
+
+
+def escena_segment(rng: random.Random) -> list[tuple[str, str]]:
+    # Un fragmento de texto de la escena, etiquetado como O.
+    tipo = rng.random()
+    if tipo < 0.45:  # palabras sueltas
+        tokens = rng.sample(PALABRAS_DE_ESCENA, k=rng.randint(1, 4))
+    elif tipo < 0.65:  # un título de libro, revista o cartel
+        tokens = rng.sample(TITULO_DE_ESCENA, k=rng.randint(2, 4))
+    elif tipo < 0.80:  # una dirección
+        tokens = [rng.choice(CALLES)] + tokenize(rng.choice(NOMBRES_CALLE))
+        tokens.append(str(rng.randint(100, 9999)))
+        if rng.random() < 0.4:
+            tokens += ["Piso", str(rng.randint(1, 15))]
+    else:  # horarios, fechas y números sueltos
+        tokens = rng.choice([
+            [f"{rng.randint(7, 22)}:{rng.choice(['00', '15', '30', '45'])}"],
+            [f"{rng.randint(1, 28)}/{rng.choice(MESES)}"],
+            ["N°", str(rng.randint(1, 500))],
+            [str(rng.randint(1, 99))],
+        ])
+    # La forma varía como en una foto real: mayúsculas, título o minúsculas.
+    forma = rng.random()
+    if forma < 0.35:
+        tokens = [t.upper() for t in tokens]
+    elif forma < 0.6:
+        tokens = [t[:1].upper() + t[1:] for t in tokens]
+    return o_seg(tokens)
+
+
+def con_ruido_de_escena(
+    sequence: list[tuple[str, str]], rng: random.Random
+) -> list[tuple[str, str]]:
+    # Inserta uno o dos fragmentos de escena: casi siempre al comienzo o al final
+    # de la lectura (lo que rodea a la caja), a veces en el medio.
+    resultado = list(sequence)
+    for _ in range(rng.choice([1, 1, 2])):
+        lugar = rng.random()
+        if lugar < 0.45:
+            pos = 0
+        elif lugar < 0.8:
+            pos = len(resultado)
+        else:
+            pos = rng.randint(0, len(resultado))
+        resultado[pos:pos] = escena_segment(rng)
+    return resultado
+
+
 # Armado de secuencias
 
 def build_sequence(
@@ -362,26 +449,43 @@ def load_split() -> tuple[list[dict], list[dict]]:
     return rows[n_test:], rows[:n_test]  # train, test
 
 
-def main() -> None:
+def main(out_dir: Path = OUT_DIR, gaz_dir: Path = GAZ_DIR, p_escena: float = 0.0) -> None:
+    # Con p_escena > 0, esa fracción de las secuencias de entrenamiento lleva
+    # ruido de escena, y se escribe además test_escena.conll (el test con ruido
+    # en todas sus secuencias). El ruido sale de un generador aparte que se
+    # aplica DESPUÉS de armar cada secuencia: el resto de los datos es idéntico
+    # al de p_escena = 0, de modo que la única diferencia entre los dos
+    # conjuntos es el ruido de escena.
+    out_dir.mkdir(parents=True, exist_ok=True)
     train_rows, test_rows = load_split()
     rng = random.Random(SEED)
+    rng_escena = random.Random(SEED + 1)
 
     # Train: se conserva el orden por medicamento y se registra el grupo de cada
     # secuencia para poder hacer validación cruzada agrupada por medicamento.
     train_seqs, groups = [], []
     for med_idx, row in enumerate(train_rows):
         for _ in range(SEQS_PER_RECORD):
-            train_seqs.append(build_sequence(row, rng))
+            seq = build_sequence(row, rng)
+            if p_escena and rng_escena.random() < p_escena:
+                seq = con_ruido_de_escena(seq, rng_escena)
+            train_seqs.append(seq)
             groups.append(med_idx)
-    write_conll(OUT_DIR / "train.conll", train_seqs)
-    (OUT_DIR / "train_groups.txt").write_text("\n".join(map(str, groups)), "utf-8")
+    write_conll(out_dir / "train.conll", train_seqs)
+    (out_dir / "train_groups.txt").write_text("\n".join(map(str, groups)), "utf-8")
 
     test_seqs = [
         build_sequence(row, rng)
         for row in test_rows
         for _ in range(SEQS_PER_RECORD)
     ]
-    write_conll(OUT_DIR / "test.conll", test_seqs)
+    write_conll(out_dir / "test.conll", test_seqs)
+    if p_escena:
+        rng_test_escena = random.Random(SEED + 2)
+        write_conll(
+            out_dir / "test_escena.conll",
+            [con_ruido_de_escena(seq, rng_test_escena) for seq in test_seqs],
+        )
 
     # Variantes del test con niveles crecientes de corrupción OCR, para la
     # curva de robustez. Mismos medicamentos, mismo generador, distinto ruido.
@@ -399,7 +503,7 @@ def main() -> None:
             for row in test_rows
             for _ in range(SEQS_PER_RECORD)
         ]
-        write_conll(OUT_DIR / f"test_ruido_{int(level * 100):02d}.conll", seqs)
+        write_conll(out_dir / f"test_ruido_{int(level * 100):02d}.conll", seqs)
 
     # Gazetteers: solo con medicamentos de train para no filtrar información
     # del test (el modelo debe generalizar a medicamentos no vistos).
@@ -410,9 +514,9 @@ def main() -> None:
         for mention in droga_mentions(r)
         for t in tokenize(mention)
     }
-    GAZ_DIR.mkdir(parents=True, exist_ok=True)
-    (GAZ_DIR / "gazetteer_marcas.txt").write_text("\n".join(sorted(marcas)), "utf-8")
-    (GAZ_DIR / "gazetteer_drogas.txt").write_text("\n".join(sorted(drogas)), "utf-8")
+    gaz_dir.mkdir(parents=True, exist_ok=True)
+    (gaz_dir / "gazetteer_marcas.txt").write_text("\n".join(sorted(marcas)), "utf-8")
+    (gaz_dir / "gazetteer_drogas.txt").write_text("\n".join(sorted(drogas)), "utf-8")
 
     print(f"Medicamentos: {len(train_rows)} train / {len(test_rows)} test")
     print(f"Secuencias:   {len(train_seqs)} train / {len(test_seqs)} test")

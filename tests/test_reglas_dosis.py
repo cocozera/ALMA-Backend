@@ -27,6 +27,28 @@ class TestNormalizarDosis:
     def test_acepta_y_corrige(self, leido, esperado):
         assert normalizar_dosis(leido) == (esperado, True)
 
+    @pytest.mark.parametrize("leido, esperado", [
+        ("25 mgl", "25 mg"),          # uso real: ESPIRONOLACTONA
+        ("25 mI", "25 ml"),           # ml con I mayúscula
+        ("25 mi", "25 ml"),           # ml con i
+        ("2 g/100 mI", "2 g/100 ml"), # foto real: TOFLUX
+        ("10 mg 2 0 : <", "10 mg"),   # foto real: SINLIP 10, basura detrás
+        ("2,5% crema", "2,5%"),       # el CRF incluyó la forma farmacéutica
+    ])
+    def test_ruido_alrededor_de_la_dosis(self, leido, esperado):
+        assert normalizar_dosis(leido) == (esperado, True)
+
+    @pytest.mark.parametrize("leido", [
+        "1 291 / 7 1 20g",            # foto real: TRIBIOCORT, basura con unidad
+        "1 291 / 7 1 20g 4 4 / 4 0",
+        "1 2",
+        "1 6 8 2 1 0 9 ;",
+        "1 9 2 MUESTRA",
+    ])
+    def test_cifras_sueltas_nunca_son_dosis(self, leido):
+        # La validación de formato ignora los espacios: "1 291" pasaba como 1291.
+        assert normalizar_dosis(leido) == (None, False)
+
     def test_nunca_sustituye_dentro_de_la_unidad(self):
         # Si la sustitución alcanzara a la unidad, "mg" pasaría a "m9".
         valor, ok = normalizar_dosis("Smg")
@@ -88,6 +110,15 @@ class TestDosisHablada:
         # quedó validado.
         numero = dosis.split()[0]
         assert _dosis_hablada(dosis).startswith(numero + " ")
+
+    @pytest.mark.parametrize("dosis, hablada", [
+        ("160/4.5 mcg", "160 y 4.5 microgramos"),
+        ("50/4 mg", "50 y 4 miligramos"),
+        ("100/40/10 mg", "100, 40 y 10 miligramos"),
+    ])
+    def test_dosis_combinada_sin_barra(self, dosis, hablada):
+        # El lector de pantalla leería la barra; las cifras quedan intactas.
+        assert _dosis_hablada(dosis) == hablada
 
     def test_forma_desconocida_queda_intacta(self):
         # Es preferible que el lector pronuncie mal la unidad a alterar un número.

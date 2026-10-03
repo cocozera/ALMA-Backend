@@ -65,3 +65,40 @@ def test_campo_rechazado_no_se_verbaliza():
 def test_todo_estado_tiene_titulo(estado, monkeypatch):
     monkeypatch.setattr(Identificacion, "estado", property(lambda self: estado))
     assert Identificacion().titulo_estado
+
+
+FRASE_NO_RECONOCIDO = (
+    "Pude leer el envase, pero no reconozco el producto. Puede que no sea un "
+    "medicamento o que no esté en el registro que uso."
+)
+
+
+def test_lectura_clara_sin_identificar():
+    # SIBIONICS (sensor de glucosa) o RELPAX (ausente del registro): el texto se
+    # leyó bien; decir "no pude leer" sería falso y pedir otra foto, inútil.
+    r = Identificacion(alertas=["nada"], lectura_clara=True)
+    assert r.estado == "ilegible"  # el contrato con la app no cambia
+    assert r.titulo_estado == "Producto no reconocido"
+    assert r.mensaje == FRASE_NO_RECONOCIDO
+
+
+def test_lectura_clara_no_cambia_un_resultado_con_datos():
+    r = Identificacion(_campo("IBUPIRAC"), None, None, alertas=["x"], lectura_clara=True)
+    assert r.mensaje.startswith("Es IBUPIRAC")
+    assert r.titulo_estado == "Lectura incompleta"
+
+
+@pytest.mark.parametrize("texto, confianza, clara", [
+    ("SIBIONICS GS1", 95, True),
+    ("aspen RELPAX Eletriptan 40 mg Venta bajo receta", 94, True),
+    ("1 6 8 [ 1 8el 1 0 1 1 1", 56, False),   # basura real, OCR bajo
+    ("1 6 8 [ 1 8el 1 0 1 1 1", 90, False),   # sin una sola palabra legible
+    ("", 90, False),
+    ("SIBIONICS GS1", 69, False),
+])
+def test_marcar_lectura_clara(texto, confianza, clara):
+    from alma_model.pipeline import marcar_lectura_clara
+
+    r = Identificacion()
+    marcar_lectura_clara(r, texto, confianza)
+    assert r.lectura_clara is clara

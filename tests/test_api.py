@@ -53,6 +53,15 @@ def test_identificar_sin_lectura(cliente, ocr_falso, png):
     assert cuerpo["marca"] is None and cuerpo["alertas"]
 
 
+def test_producto_no_reconocido(cliente, ocr_falso, png, modelos):
+    # El OCR falso devuelve confianza 90: texto bien leído que no es un medicamento.
+    ocr_falso.append("SIBIONICS GS1")
+    cuerpo = _post(cliente, png).json()
+    assert cuerpo["estado"] == "ilegible"
+    assert cuerpo["titulo_estado"] == "Producto no reconocido"
+    assert cuerpo["mensaje"].startswith("Pude leer el envase")
+
+
 def test_multicaptura(cliente, ocr_falso, png):
     ocr_falso.extend([
         "Enantyum 25 mg 20 comprimidos recubiertos",

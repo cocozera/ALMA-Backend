@@ -234,8 +234,60 @@ DOSIS_VALIDA = re.compile(
 )
 
 
+# Ruido del OCR pegado a la unidad, observado en el uso real de la app. Cada
+# patrón exige un número delante y solo reescribe la unidad; las cifras no se
+# tocan. "ml" leído con I mayúscula o con i ("25 mI", "2 g/100 mI", "25 mi"), y
+# un trazo final pegado a mg/mcg ("25 mgl": el corchete o la barra que cierra la
+# cifra en el envase, leído como l).
+UNIDAD_CON_RUIDO = [
+    (re.compile(r"^(\d[\d.,/]*\s*)m[Ii]$"), r"\1ml"),
+    (re.compile(r"^(.*/\s*\d*\s*)m[Ii]$"), r"\1ml"),
+    (re.compile(r"^(\d[\d.,]*\s*)(mg|mcg)[lI|]$"), r"\1\2"),
+]
+# Una dosis completa al principio de lo que el CRF marcó, seguida de algo que no
+# es dosis ("10 mg 2 0 : <", "2,5% crema"). Es estricto a propósito: número,
+# unidad y nada de cifras sueltas en el medio.
+DOSIS_AL_PRINCIPIO = re.compile(
+    r"^(\d+(?:[.,]\d+)?(?:/\d+(?:[.,]\d+)?)*\s?(?:mg|mcg|g|ml|ui|%))(?:\s|$)",
+    re.IGNORECASE,
+)
+# Cifras separadas por espacios ("1 291 / 7 1 20g"): en una dosis real no
+# aparecen nunca, pero la validación de formato ignora los espacios y las unía en
+# un número que parecía legítimo.
+CIFRAS_SUELTAS = re.compile(r"\d\s+\d")
+
+
 def normalizar_dosis(texto: str) -> tuple[str | None, bool]:
     # Normaliza una dosis con reglas determinísticas y la valida.
+    #
+    # Se intenta, en orden: la lectura tal cual; la misma con el ruido de la
+    # unidad corregido; y la dosis completa con la que empieza la lectura. Se
+    # midió sobre 187 lecturas reales (94 fotos, uso real y una sesión de prueba
+    # con la app): recupera tres dosis correctas que se perdían (SINLIP 10 mg,
+    # TOFLUX 2 g/100 ml, ESPIRONOLACTONA 25 mg) y no admite ninguna incorrecta.
+    # Un primer intento que tomaba cualquier principio válido dejaba pasar basura
+    # ("1 291 / 7 1 20g" en TRIBIOCORT): de ahí el patrón estricto y el rechazo de
+    # cifras sueltas, que además cierra esa puerta para la lectura tal cual.
+    dosis, ok = _normalizar_estricta(texto)
+    if not ok:
+        limpio = texto.strip()
+        for patron, reemplazo in UNIDAD_CON_RUIDO:
+            corregido = patron.sub(reemplazo, limpio)
+            if corregido != limpio:
+                dosis, ok = _normalizar_estricta(corregido)
+                if ok:
+                    break
+    if not ok:
+        m = DOSIS_AL_PRINCIPIO.match(texto.strip())
+        if m:
+            dosis, ok = _normalizar_estricta(m.group(1))
+    if ok and CIFRAS_SUELTAS.search(dosis):
+        return None, False
+    return (dosis, True) if ok else (None, False)
+
+
+def _normalizar_estricta(texto: str) -> tuple[str | None, bool]:
+    # La lectura tal cual, con las sustituciones de cifras y la validación.
     #
     # La sustitución se aplicaba solo a los tokens que YA contenían algún dígito,
     # de modo que una cifra enteramente mal leída quedaba fuera de alcance: en una

@@ -181,12 +181,104 @@ class TestPipelineCompleto:
         r = identificar("xq zzk ## 12 ab")
         assert not r.comunicable
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "Falla conocida: en la foto de TOFLUX la palabra 'para' del envase se "
-        "acepta como principio activo ('para para'). PALABRAS_NO_MARCA solo se "
-        "excluye para la marca. Cuando se corrija, este test pasa y hay que "
-        "sacarle el xfail."
-    ))
+    # Antes era una falla conocida (xfail): "para" se excluía solo para la marca.
     def test_palabra_generica_no_es_droga(self, ocr_cache):
         r = identificar(ocr_cache["Toflux.jpeg"])
         assert r.droga is None or r.droga.valor is None or "para" not in r.droga.valor.lower()
+
+    def test_sal_quimica_no_es_marca(self):
+        # Lectura real de VENTOLIN (uso de la app, oct 2026): "base" de "Salbutamol
+        # base" salía como MARCA porque las sales se excluían solo para la droga.
+        texto = (
+            "Ventolin Salbutamol 5 mglml 20 ml Solución para nebulizar Industria "
+            "Argentina Cada 100 mi contiene Salbutamol base (como Sutato de "
+            "Solbutamo 0,509"
+        )
+        r = identificar(texto)
+        assert r.marca is None or r.marca.valor is None or "BASE" not in r.marca.valor.upper()
+
+
+class TestDosisCombinadas:
+    # Una cifra que es parte de una dosis combinada no se atribuye a una sola
+    # droga: se comunica la dosis combinada completa del registro.
+
+    # Lectura real de una caja de FREVIA en el uso de la app (budesonida 160 mcg
+    # + formoterol 4,5 mcg). Antes de la regla se decía "formoterol 160 mcg".
+    FREVIA = (
+        "120 Inholoolonoa Frevia Budesonida 160 mcg Fumarato de formoterol "
+        "dihidratado 4,5 mcg 160/4,5 micaogromos / Suspensión presurizada para "
+        "inhalacion oral Venta Bajo Receta"
+    )
+
+    def test_frevia_dice_la_dosis_combinada(self):
+        r = identificar(self.FREVIA)
+        assert r.dosis.valor == "160/4.5 mcg"
+        assert r.dosis.verificado
+        assert "160 y 4.5 microgramos" in r.mensaje
+        assert "160 microgramos" not in r.mensaje
+
+    def test_fabogesic_foto_real(self, ocr_cache):
+        # El mismo error estaba oculto en las 94 fotos: "pridinol 50 mg", cuando
+        # el pridinol es de 4 mg y el 50 es del diclofenac.
+        r = identificar(ocr_cache["Fabogesic_Plen.jpeg"])
+        assert r.dosis.valor == "50/4 mg"
+
+    def test_dosis_simple_registrada_no_se_toca(self, ocr_cache):
+        # NABILA 5 mg es nebivolol solo; NABILA D (5/12.5 mg) es otro producto
+        # con el mismo núcleo de marca.
+        r = identificar(ocr_cache["Nabila5.jpeg"])
+        assert r.dosis.valor == "5 mg"
+
+    def test_cifra_ambigua_se_rechaza(self):
+        # El 4,5 está en FREVIA 160/4.5 y en FREVIA 80/4.5: no se sabe cuál es.
+        r = identificar("FREVIA Budesonida Formoterol 4,5 mcg suspension para inhalacion")
+        assert r.dosis is not None and r.dosis.valor is None
+        assert any("combinado" in a for a in r.alertas)
+
+    def test_dosis_combinada_leida_entera_no_cambia(self):
+        r = identificar("FREVIA Budesonida Formoterol 160/4,5 mcg suspension para inhalacion")
+        assert r.dosis.valor in ("160/4.5 mcg", "160/4,5 mcg")
+
+    def test_monodroga_sin_combinados_no_cambia(self):
+        r = identificar("IBUPIRAC Ibuprofeno 600 mg 10 Cápsulas Blandas")
+        assert r.dosis.valor == "600 mg"
+
+    def test_tambien_al_combinar_capturas(self):
+        # La marca puede venir de una foto y la cifra de otra.
+        from alma_model.pipeline import fusionar
+
+        lecturas = [(identificar(t), t) for t in (
+            "Frevia Suspensión presurizada para inhalacion oral",
+            "Budesonida 160 mcg Fumarato de formoterol dihidratado",
+        )]
+        r = fusionar(lecturas)
+        assert r.dosis is None or r.dosis.valor != "160 mcg"
+
+
+class TestMarcasCortas:
+    # Marcas de 1 o 2 caracteres ("T4"): se aceptan solo si el texto reproduce un
+    # nombre comercial COMPLETO del registro, nunca la palabra corta sola.
+
+    def test_t4_foto_real(self, ocr_cache):
+        r = identificar(ocr_cache["T4_Montpellier50.jpeg"])
+        assert r.marca.valor == "T4 MONTPELLIER"
+        assert r.dosis.valor == "50 mcg"
+
+    def test_t4_uso_real(self):
+        # Lectura de la app (oct 2026): antes la marca se rechazaba en todas las tomas.
+        r = identificar(
+            "50 comprimidos ranurados T4 Montpellier 125 Levotiroxina Sódica "
+            "125 mcg Venta bajo receta Montpellier"
+        )
+        assert r.marca.valor == "T4 MONTPELLIER"
+        assert "125" not in r.marca.valor  # la cifra es la dosis, no la marca
+
+    @pytest.mark.parametrize("texto", [
+        "IM ampolla diclofenac 75 mg",          # IM = intramuscular
+        "LA dosis habitual paracetamol 500 mg", # LA = artículo
+        "SL comprimidos 1 mg",                  # SL = sublingual
+        "T4 Levotiroxina 50 mcg",               # T4 sin el resto del nombre
+    ])
+    def test_nucleo_corto_solo_no_es_marca(self, texto):
+        r = identificar(texto)
+        assert r.marca is None or r.marca.valor is None or len(r.marca.valor) > 2
