@@ -262,11 +262,7 @@ class TestMetricas:
         for dato in ("ana@example.com", "IBUPIRAC", "Ibuprofeno", "Ana"):
             assert dato not in crudo
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "Falla conocida: un campo RECHAZADO (valor nulo) se guarda con "
-        "verificado=True, porque es el valor por defecto de Campo. En /metricas, "
-        "verificados_pct cuenta esos rechazos como verificados e infla la cifra."
-    ))
+    # Antes era una falla conocida (xfail): el rechazo quedaba verificado=True.
     def test_campo_rechazado_no_cuenta_como_verificado(
         self, cliente_db, registrar, ocr_falso, png
     ):

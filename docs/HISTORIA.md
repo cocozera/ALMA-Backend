@@ -1601,6 +1601,20 @@ elegir entre modelos mirando el mismo conjunto de evaluación sería sobreajusta
 pero queda registrado que el entrenamiento no es enteramente reproducible entre
 entornos.
 
+
+## 34. Corrección de las fallas conocidas restantes (oct 2026)
+
+Las pruebas automatizadas habían dejado registradas tres fallas conocidas (sección
+25); la del principio activo de TOFLUX se resolvió en la sección 29. Las otras dos
+se corrigieron en esta iteración. La regla que reconoce el punto de miles ("25.000
+UI") aceptaba un cero inicial, de modo que una dosis como "0,125 mg" se
+interpretaba como ciento veinticinco al evaluar su plausibilidad; ahora exige que
+la primera cifra no sea cero. Y un campo rechazado se registraba como verificado
+contra el registro oficial —el valor por defecto—, lo que inflaba el porcentaje
+de verificación de las métricas de uso real; ahora un campo sin valor nunca figura
+como verificado. Ninguna de las dos correcciones modificó el resultado de las 187
+lecturas reales disponibles, y el conjunto de pruebas quedó sin fallas conocidas.
+
 ---
 
 ## Estado actual y próximos pasos
@@ -1646,9 +1660,7 @@ evaluados.
    tomadas por terceros, y reservar un nuevo conjunto no visto.
 5. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento
    (sección 19) no mejoró los resultados y fue revertido.
-6. **Corregir las dos fallas conocidas restantes** registradas por las pruebas
-   automatizadas (sección 25); la tercera se resolvió en la sección 29.
-7. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
+6. **Diagnóstico de errores con consentimiento.** Recuperar la capacidad de
    diagnóstico sin volver a guardar el texto del OCR por defecto: una cláusula
    opcional en la aplicación, desmarcada por defecto y revocable, por la que la
    persona acepta compartir el texto leído **solo cuando reporta un error**. La
@@ -1657,7 +1669,7 @@ evaluados.
    No altera las métricas, que se calculan sobre los datos estructurados; la
    muestra resultante estaría sesgada hacia los errores advertidos, lo que sirve
    para diagnosticar pero no para estimar la tasa de error.
-8. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
+7. **Antes de un despliegue real**: retirar el registro de diagnóstico en disco
    —desde que la base dejó de guardar el texto del OCR, es el único lugar donde
    ese texto se conserva— y fijar la configuración de producción (clave de
    firma, orígenes permitidos).

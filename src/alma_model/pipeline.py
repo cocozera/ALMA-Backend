@@ -99,7 +99,9 @@ NO_SOLIDOS = {
 }
 
 UNIDAD_RE = re.compile(r"^([\d./]+)\s*([a-zµ%][a-zµ%./\s\d]*)$")
-MILES_RE = re.compile(r"^\d{1,3}\.\d{3}$")  # "25.000 UI": punto de miles, no decimal
+# "25.000 UI": punto de miles, no decimal. El primer dígito no puede ser cero:
+# "0.125" (pramipexol 0,125 mg) es un decimal, y antes se leía como 125.
+MILES_RE = re.compile(r"^[1-9]\d{0,2}\.\d{3}$")
 # "2 g/100 ml" es una concentración; "20 g" a secas, en una crema, es el contenido
 # del pomo. El denominador es lo que los distingue.
 DENOMINADOR_RE = re.compile(r"/\s*\d*\s*m?l")
@@ -237,6 +239,14 @@ class Campo:
     # en False: se leyó bien y es coherente, pero el registro no tiene esa
     # presentación (ver _validar_dosis_semantica).
     verificado: bool = True
+
+    def __post_init__(self):
+        # Un campo rechazado (sin valor) no está verificado contra nada. Antes
+        # quedaba con el True por defecto, se guardaba así en la base y la
+        # métrica de verificación de /metricas contaba esos rechazos como
+        # verificados, inflando la cifra.
+        if self.valor is None:
+            self.verificado = False
 
 
 @dataclass

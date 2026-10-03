@@ -72,12 +72,7 @@ class TestParseo:
         assert _numero("25.000") == 25000
         assert _numero("0.03") == 0.03
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "Falla conocida: MILES_RE acepta un cero inicial, así que '0.125' "
-        "(pramipexol 0,125 mg) se lee como ciento veinticinco. Solo afecta al "
-        "chequeo de rango de plausibilidad. Arreglo propuesto: exigir que el "
-        "primer dígito no sea cero, ^[1-9]\\d{0,2}\\.\\d{3}$."
-    ))
+    # Antes era una falla conocida (xfail): MILES_RE aceptaba un cero inicial.
     def test_decimal_con_cero_inicial_no_es_miles(self):
         assert _numero("0.125") == 0.125
 
