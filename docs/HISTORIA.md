@@ -1548,6 +1548,59 @@ conserva el mensaje anterior. El estado del resultado no cambia, de modo que la
 aplicación no requiere modificaciones: solo varían el mensaje y el rótulo, que
 pasa a ser "Producto no reconocido".
 
+
+## 33. Ruido de escena en el entrenamiento: un experimento sin resultado favorable (oct 2026)
+
+La falla más frecuente de la sesión de prueba con la aplicación fue el texto de
+lo que rodeaba a la caja: un teclado de fondo cuyas teclas ("control option
+command") terminaron comunicadas como la marca "CONTROL". Una lista de palabras
+excluidas habría resuelto ese caso y ningún otro. Se buscó en cambio una solución
+general y coherente con el enfoque del proyecto: que el modelo aprendiera a
+reconocer el texto ajeno al envase. El generador de datos sintéticos solo
+simulaba la caja, de modo que el modelo de etiquetado nunca había visto texto de
+la escena.
+
+Se agregó al generador la posibilidad de insertar fragmentos de escena
+—palabras comunes, títulos, direcciones, horarios— en una fracción de las
+secuencias de entrenamiento, etiquetados como texto ajeno. El vocabulario se
+eligió genérico y se excluyeron deliberadamente las palabras de las capturas
+reales y las teclas de teclado, para que la medición posterior sobre esas
+capturas no resultara favorecida. Los fragmentos se insertan después de armar
+cada secuencia, con un generador aleatorio propio, de modo que el resto de los
+datos es idéntico; se verificó que, sin ruido, el generador reproduce byte a byte
+los datos originales. Se entrenaron dos modelos con los mismos hiperparámetros,
+uno con los datos de siempre (control) y otro con un 30 % de secuencias con
+ruido de escena.
+
+En datos sintéticos el resultado fue el esperado: ante el mismo conjunto de
+prueba con ruido de escena, el modelo de control obtuvo un F1 de 0,897 y el
+nuevo, 0,962, sin pérdida apreciable en la prueba original (0,970 frente a
+0,968). En datos reales, en cambio, no hubo mejora. Sobre las 94 fotografías el
+modelo nuevo perdió una marca y dos principios activos correctos y sumó dos
+errores de principio activo; sobre las capturas de uso real comunicó "CONTROL"
+en dos casos en que el modelo de control no lo hacía, y la cantidad de falsas
+advertencias de envases distintos no varió. La explicación más probable es el
+peso que el modelo asigna a que una palabra figure entre las marcas registradas:
+el vocabulario genérico casi no compartía palabras con ese registro, de modo que
+el modelo aprendió a descartar el ruido sintético pero no el real. Construir
+ruido que reproduzca ese caso sin ajustar el modelo a las capturas con que se lo
+evalúa no resultó viable en esta etapa.
+
+El modelo no se adoptó. El código del generador se conservó como opción
+desactivada por defecto, junto con el cuaderno del experimento, y el texto de la
+escena se mantiene como limitación documentada, cuya mitigación natural es la
+captura guiada.
+
+El experimento dejó además una observación metodológica: reentrenar con los
+mismos datos y los mismos hiperparámetros no reproduce exactamente el modelo en
+uso. El modelo de control difiere del de producción en algunos resultados (dos
+principios activos más correctos sobre las 94 fotografías, y algunas diferencias
+en otros campos), probablemente por cambios de versión en las bibliotecas desde
+su entrenamiento original. No se reemplazó el modelo por esa diferencia, porque
+elegir entre modelos mirando el mismo conjunto de evaluación sería sobreajustar,
+pero queda registrado que el entrenamiento no es enteramente reproducible entre
+entornos.
+
 ---
 
 ## Estado actual y próximos pasos
@@ -1583,7 +1636,8 @@ dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
    Incorporarlas exige ampliar el registro y reentrenar; mientras tanto, la
    dosis no se comunica y se informa que no pudo leerse.
 3. **Texto de la escena.** Palabras ajenas al envase que coinciden con marcas
-   registradas (sección 26). Su mitigación natural es la captura guiada.
+   registradas (sección 26). Enseñárselo al modelo con ruido sintético no dio
+   resultado (sección 33); su mitigación natural es la captura guiada.
 4. **Ampliar los conjuntos de evaluación**, incluidas fotografías de envases
    tomadas por terceros, y reservar un nuevo conjunto no visto.
 5. **Adecuar el simulador de errores de OCR** al motor en uso; un primer intento

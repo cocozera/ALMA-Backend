@@ -18,3 +18,6 @@ data/uso_real/
 
 # Variables de entorno de despliegue (claves y contraseñas)
 .env
+
+# Datos sintéticos con ruido de escena (reproducibles con el notebook 12)
+data/entrenamiento_escena/
