@@ -250,6 +250,10 @@ class Identificacion:
     # Distinguirlas importa porque piden acciones opuestas al usuario (repetir la
     # foto vs. escuchar el dato con una salvedad).
     advertencias: list[str] = field(default_factory=list)
+    # El motor óptico leyó texto con buena confianza, aunque no se haya podido
+    # identificar nada. Lo informa quien tiene la confianza del OCR (la API, ver
+    # marcar_lectura_clara); el pipeline solo recibe el texto.
+    lectura_clara: bool = False
 
     @property
     def confiable(self) -> bool:
@@ -286,6 +290,8 @@ class Identificacion:
         # la misma razón que `mensaje`: la redacción de lo que se puede afirmar
         # y lo que no es la parte con riesgo sanitario, y conviene en un solo
         # lugar en vez de repetida en cada cliente.
+        if self.estado == "ilegible" and self.lectura_clara:
+            return "Producto no reconocido"
         return {
             "reconocido": "Medicamento reconocido",
             "sin_confirmar": "Reconocido, sin confirmar",
@@ -778,12 +784,40 @@ def _dosis_hablada(dosis: str) -> str:
     return _hablar_unidad(numero, unidad) or dosis
 
 
+# Lectura clara del motor óptico
+#
+# Cuando no se identificó nada, "no pude leer el envase" es falso si el texto se
+# leyó bien y lo que falta es reconocer el producto: un sensor de glucosa
+# (SIBIONICS, OCR 95/100) o un medicamento ausente del registro (RELPAX, 94/100).
+# En las 187 lecturas reales, toda la basura del OCR quedó en 56/100 o menos y
+# esos casos por encima de 80: el umbral de 70 deja margen, y ante la duda se
+# mantiene el mensaje de siempre, que también es seguro.
+UMBRAL_LECTURA_CLARA = 70.0
+PALABRA_LEGIBLE = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}")
+
+
+def marcar_lectura_clara(ident: Identificacion, texto: str, confianza_ocr: float) -> None:
+    # Confianza alta del OCR y al menos una palabra: un texto vacío con
+    # confianza alta no es una lectura.
+    ident.lectura_clara = (
+        confianza_ocr >= UMBRAL_LECTURA_CLARA and bool(PALABRA_LEGIBLE.search(texto))
+    )
+
+
 def _componer_mensaje(r: Identificacion) -> str:
     marca = r.marca.valor if r.marca and r.marca.valor else None
     droga = r.droga.valor if r.droga and r.droga.valor else None
     dosis = r.dosis.valor if r.dosis and r.dosis.valor else None
 
     if not (marca or droga or dosis):
+        if r.lectura_clara:
+            # El texto se leyó bien y no corresponde a nada del registro: pedir
+            # otra foto sería inútil. No se afirma que no sea un medicamento,
+            # porque puede serlo y faltar en el registro (RELPAX, TEZULINA).
+            return (
+                "Pude leer el envase, pero no reconozco el producto. Puede que no "
+                "sea un medicamento o que no esté en el registro que uso."
+            )
         return (
             "No pude leer el envase. Probá de nuevo enfocando el frente de la caja."
         )

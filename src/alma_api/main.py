@@ -21,7 +21,7 @@ from alma_db import escaneos as repo_escaneos
 from alma_db import models
 from alma_db.database import PERSISTIR, get_db, verificar_esquema
 from alma_model.pipeline import (
-    Campo, Identificacion, UMBRAL_DEFAULT, _modelos, fusionar,
+    Campo, Identificacion, UMBRAL_DEFAULT, _modelos, fusionar, marcar_lectura_clara,
 )
 # Motor OCR de producción: EasyOCR (deep learning), superior a Tesseract en la
 # lectura de logotipos de marca (ver notebook 07_comparacion_ocr). Rinde mejor
@@ -226,6 +226,7 @@ async def identificar_endpoint(
     # confianza de lectura, que es la que representa a la captura que aportó más.
     texto = "\n".join(textos)
     conf_ocr = max(confianzas) if confianzas else 0.0
+    marcar_lectura_clara(ident, texto, conf_ocr)
 
     # Registro de diagnóstico SOLO PARA PRUEBAS (texto OCR crudo + resultado).
     # Desactivado salvo que ALMA_DEBUG_LOG=1. Ver alma_api/debug_log.py.

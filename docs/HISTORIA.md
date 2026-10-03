@@ -1526,6 +1526,28 @@ Sobre las 187 lecturas disponibles la regla se activó únicamente en las cajas 
 T4, en todas sus tomas, sin ningún resultado incorrecto. En las 94 fotografías la
 marca pasó de 58 a 59 aciertos.
 
+
+## 32. Producto no reconocido (oct 2026)
+
+Cuando no se identificaba ningún dato, el sistema decía siempre "no pude leer el
+envase" y pedía otra fotografía. El análisis de todos esos casos sobre las lecturas
+reales mostró dos situaciones distintas. En unas el motor óptico no había leído
+nada útil, con una confianza de 56 sobre 100 o menos. En otras el texto se había
+leído bien —un sensor de glucosa (SIBIONICS, 95 sobre 100) o un medicamento
+ausente del registro (RELPAX, 94 sobre 100)— y lo que fallaba era el
+reconocimiento. Para estos últimos el mensaje era falso, y la instrucción de
+repetir la foto, inútil.
+
+Cuando no se identifica nada pero el motor leyó con una confianza de al menos 70
+y el texto contiene palabras, el sistema comunica ahora: "Pude leer el envase,
+pero no reconozco el producto. Puede que no sea un medicamento o que no esté en
+el registro que uso". La redacción evita afirmar que el producto no es un
+medicamento, porque puede serlo y faltar en el registro. El umbral deja margen
+respecto de la lectura defectuosa de mayor confianza observada, y ante la duda se
+conserva el mensaje anterior. El estado del resultado no cambia, de modo que la
+aplicación no requiere modificaciones: solo varían el mensaje y el rótulo, que
+pasa a ser "Producto no reconocido".
+
 ---
 
 ## Estado actual y próximos pasos
