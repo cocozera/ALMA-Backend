@@ -1615,8 +1615,12 @@ análisis de error por etapa y calibración de umbrales sobre evidencia · API H
 minimización de datos sensibles · reportes de error y métricas de uso · pruebas
 automatizadas de regresión · empaquetado en Docker.
 
-El modelo se considera cerrado en esta etapa: exactitud global del 93,6 %, sin
-dosis incorrectas en ninguno de los conjuntos evaluados (sección 26).
+Los modelos (CRF y clasificador de léxico) se consideran cerrados en esta etapa.
+Con las reglas incorporadas a partir del uso de la aplicación (secciones 28 a 32),
+la exactitud global sobre los 145 casos con verdad de referencia es del 94,0 %
+(280 de 298 datos comunicados; 93,6 % al cierre de la sección 26), con una
+cobertura del 75,8 % y sin dosis incorrectas en ninguno de los conjuntos
+evaluados.
 
 **Trabajo futuro**:
 1. **Ampliar el registro de medicamentos.** El registro disponible (Vademécum
