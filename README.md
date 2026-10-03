@@ -266,6 +266,6 @@ El criterio de acierto es único y lo comparten los notebooks y los tests
 (`src/alma_model/evaluacion.py`): marca por núcleo, droga y dosis exactas.
 
 Resultado global (94 fotos + 51 capturas de uso real, umbral 0.50): **exactitud
-93,6 %** sobre todo lo comunicado, cobertura 75,3 %, y **ninguna dosis
+94,0 %** sobre todo lo comunicado, cobertura 75,8 %, y **ninguna dosis
 incorrecta**, igual que en los 24 envases no vistos. El detalle está en
-`docs/HISTORIA.md`, secciones 21 y 26.
+`docs/HISTORIA.md`, secciones 21, 26 y 28 a 32.
