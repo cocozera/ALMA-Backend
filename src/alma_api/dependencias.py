@@ -50,3 +50,9 @@ def usuario_opcional(
     if usuario_id is None:
         return None
     return db.get(models.Usuario, usuario_id)
+
+
+def requiere_admin(usuario: models.Usuario = Depends(usuario_actual)) -> models.Usuario:
+    if usuario.rol != "admin":
+        raise HTTPException(status_code=403, detail="Solo para administradores")
+    return usuario

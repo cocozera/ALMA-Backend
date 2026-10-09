@@ -225,40 +225,105 @@ class TestReportes:
         assert r.status_code == 404
 
 
-# --- Métricas ---
+# --- Métricas (solo admin) ---
 
 class TestMetricas:
-    def test_sin_escaneos(self, cliente_db):
-        assert cliente_db.get("/metricas").json()["total_escaneos"] == 0
+    @pytest.fixture
+    def admin(self, registrar):
+        from alma_db.hacer_admin import asignar_rol
 
-    def test_agregadas_y_sin_datos_personales(self, cliente_db, registrar, ocr_falso, png):
+        headers = registrar("admin@example.com")
+        assert asignar_rol("admin@example.com")
+        return headers
+
+    def test_sin_sesion_401_y_usuario_comun_403(self, cliente_db, registrar):
+        assert cliente_db.get("/metricas").status_code == 401
         headers = registrar()
-        ocr_falso.extend([IBUPIRAC, ""])
-        _identificar(cliente_db, png, headers)
+        assert cliente_db.get("/metricas", headers=headers).status_code == 403
+        assert cliente_db.get("/metricas/reportes", headers=headers).status_code == 403
+
+    def test_el_perfil_informa_el_rol(self, cliente_db, registrar, admin):
+        assert cliente_db.get("/usuario/perfil", headers=registrar()).json()["rol"] == "usuario"
+        assert cliente_db.get("/usuario/perfil", headers=admin).json()["rol"] == "admin"
+
+    def test_sin_escaneos(self, cliente_db, admin):
+        m = cliente_db.get("/metricas", headers=admin).json()
+        assert m["total_escaneos"] == 0
+        assert m["resumen"]["con_reporte"]["pct"] == 0.0
+
+    def test_agregadas(self, cliente_db, registrar, admin, ocr_falso, png):
+        headers = registrar()
+        ocr_falso.extend([IBUPIRAC, IBUPIRAC, ""])
+        for _ in range(3):
+            _identificar(cliente_db, png, headers)
+        id_ = cliente_db.get("/usuario/escaneos", headers=headers).json()[-1]["id"]
+        # Un solo botón: el reporte sin campo cuenta como "todo".
+        assert cliente_db.post(f"/usuario/escaneos/{id_}/reporte",
+                               headers=headers).status_code == 204
+
+        m = cliente_db.get("/metricas", headers=admin).json()
+        assert m["total_escaneos"] == 3
+        assert m["resumen"]["completos_sin_reporte"] == {"cantidad": 1, "pct": 33.3}
+        assert m["resumen"]["con_reporte"] == {"cantidad": 1, "pct": 33.3}
+        assert m["lectura"]["por_nivel"]["insuficiente"]["cantidad"] == 1
+        for tipo in ("marca", "droga", "dosis"):
+            assert m["por_campo"][tipo]["cobertura_pct"] == 66.7
+            assert m["por_campo"][tipo]["leidos_sin_reporte"]["cantidad"] == 1
+        assert m["reportes"]["por_campo"]["todo"] == 1
+        assert m["marcas_mas_reportadas"] == [
+            {"marca": "IBUPIRAC", "reportes": 1, "escaneos": 2, "pct": 50.0}]
+        assert sum(s["escaneos"] for s in m["evolucion_semanal"]) == 3
+        assert m["confianza_media"]["con_reporte"] is not None
+
+    def test_reporte_de_un_campo_no_descuenta_los_otros(
+        self, cliente_db, registrar, admin, ocr_falso, png
+    ):
+        headers = registrar()
+        ocr_falso.append(IBUPIRAC)
         _identificar(cliente_db, png, headers)
         id_ = cliente_db.get("/usuario/escaneos", headers=headers).json()[0]["id"]
         cliente_db.post(f"/usuario/escaneos/{id_}/reporte", headers=headers,
                         json={"campo": "dosis"})
+        campos = cliente_db.get("/metricas", headers=admin).json()["por_campo"]
+        assert campos["dosis"]["leidos_sin_reporte"]["cantidad"] == 0
+        assert campos["marca"]["leidos_sin_reporte"]["cantidad"] == 1
 
-        m = cliente_db.get("/metricas").json()
-        assert m["total_escaneos"] == 2
-        assert m["lectura"]["por_nivel"]["completo"]["cantidad"] == 1
-        assert m["lectura"]["por_nivel"]["insuficiente"]["cantidad"] == 1
-        assert m["por_campo"]["marca"]["cobertura_pct"] == 50.0
-        assert m["reportes"]["total"] == 1 and m["reportes"]["por_campo"]["dosis"] == 1
-        crudo = str(m)
-        for dato in ("ana@example.com", "IBUPIRAC", "Ibuprofeno", "Ana"):
+    def test_listado_de_reportes_sin_datos_personales(
+        self, cliente_db, registrar, admin, ocr_falso, png
+    ):
+        headers = registrar()
+        ocr_falso.extend([IBUPIRAC, IBUPIRAC])
+        _identificar(cliente_db, png, headers)
+        _identificar(cliente_db, png, headers)
+        id_ = cliente_db.get("/usuario/escaneos", headers=headers).json()[0]["id"]
+        cliente_db.post(f"/usuario/escaneos/{id_}/reporte", headers=headers)
+
+        lista = cliente_db.get("/metricas/reportes", headers=admin).json()
+        assert [r["id"] for r in lista] == [id_]
+        assert lista[0]["campos"]["marca"]["valor"] == "IBUPIRAC"
+        crudo = str(lista) + str(cliente_db.get("/metricas", headers=admin).json())
+        for dato in ("ana@example.com", "Ana", "Pérez", "usuario_id"):
             assert dato not in crudo
 
-    # Antes era una falla conocida (xfail): el rechazo quedaba verificado=True.
+    def test_filtro_por_fechas(self, cliente_db, registrar, admin, ocr_falso, png):
+        headers = registrar()
+        ocr_falso.append(IBUPIRAC)
+        _identificar(cliente_db, png, headers)
+        assert cliente_db.get("/metricas?desde=2000-01-01&hasta=2000-12-31",
+                              headers=admin).json()["total_escaneos"] == 0
+        assert cliente_db.get("/metricas?desde=2000-01-01",
+                              headers=admin).json()["total_escaneos"] == 1
+        assert cliente_db.get("/metricas?desde=2001-01-01&hasta=2000-01-01",
+                              headers=admin).status_code == 422
+
     def test_campo_rechazado_no_cuenta_como_verificado(
-        self, cliente_db, registrar, ocr_falso, png
+        self, cliente_db, registrar, admin, ocr_falso, png
     ):
         headers = registrar()
         # Dosis leída pero rechazada (porcentaje en cápsulas).
         ocr_falso.append("IBUPIRAC Ibuprofeno 3% 10 Cápsulas Blandas")
         _identificar(cliente_db, png, headers)
-        m = cliente_db.get("/metricas").json()
+        m = cliente_db.get("/metricas", headers=admin).json()
         assert m["por_campo"]["dosis"]["verificados_pct"] == 0.0
 
 
