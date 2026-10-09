@@ -1,15 +1,7 @@
-# Configuración compartida de los tests.
-#
-# Las variables de entorno se fijan ANTES de importar cualquier módulo de ALMA,
-# porque database.py, auth.py y debug_log.py las leen al importarse.
-
 from __future__ import annotations
 
 import os
 
-# Los tests nunca tocan la base de desarrollo: usan una base aparte, alma_test,
-# que se vacía entre test y test. Se puede apuntar a otra con
-# ALMA_TEST_DATABASE_URL, siempre que su nombre termine en "_test".
 os.environ["DATABASE_URL"] = os.getenv(
     "ALMA_TEST_DATABASE_URL",
     "postgresql+psycopg2://alma:alma@localhost:5432/alma_test",
@@ -19,8 +11,6 @@ if not os.environ["DATABASE_URL"].rsplit("/", 1)[-1].endswith("_test"):
         "Los tests vacían la base en cada corrida: DATABASE_URL tiene que "
         "apuntar a una base cuyo nombre termine en '_test'."
     )
-# El registro de diagnóstico guarda texto OCR en disco: los tests no deben
-# escribir ahí aunque la terminal lo tenga activado.
 os.environ["ALMA_DEBUG_LOG"] = "0"
 os.environ.setdefault("ALMA_SECRET_KEY", "clave-de-tests-de-al-menos-32-bytes")
 
@@ -45,9 +35,6 @@ def modelos():
 
 @pytest.fixture(scope="session")
 def ocr_cache():
-    # Texto OCR real (EasyOCR) de las 94 fotos del conjunto de evaluación, el
-    # mismo caché que usa el notebook 08. Permite probar el pipeline sobre
-    # lecturas reales sin correr el OCR.
     import json
 
     with open(ROOT / "data" / "cache" / "ocr_easy.json", encoding="utf-8") as f:
@@ -58,9 +45,6 @@ def ocr_cache():
 
 @pytest.fixture
 def ocr_falso(monkeypatch):
-    # Reemplaza el OCR de la API por uno que devuelve textos fijados por el
-    # test, en orden. Así se prueba el contrato HTTP sin cargar EasyOCR (lento y
-    # dependiente de la foto) y con resultados reproducibles.
     from alma_api import main
     from alma_model.pipeline import identificar
 
@@ -104,9 +88,6 @@ def cliente(sin_persistencia):
 
 @pytest.fixture(scope="session")
 def _base_migrada():
-    # Lleva alma_test al esquema vigente con las migraciones reales de Alembic,
-    # no con create_all: así los tests también verifican que las migraciones
-    # producen el esquema que espera el código.
     from sqlalchemy.exc import OperationalError
 
     from alma_db.database import engine

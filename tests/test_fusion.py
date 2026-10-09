@@ -1,9 +1,3 @@
-# Combinación de varias capturas del mismo envase (multi-captura).
-#
-# Fusionar abre dos riesgos que no existen con una sola foto: armar un
-# medicamento inexistente con datos de dos cajas distintas, y aceptar una dosis
-# que se validó contra una marca que después no ganó.
-
 from __future__ import annotations
 
 import pytest
@@ -40,8 +34,6 @@ def test_combina_frente_y_lateral():
 
 
 def test_marca_y_droga_de_cajas_distintas_no_se_combinan():
-    # Falla detectada al probar: TAFIROL (paracetamol) + dexketoprofeno de otra
-    # caja pasaba como un medicamento coherente.
     r = fusionar(_lecturas("TAFIROL comprimidos", LATERAL_ENANTYUM))
     assert any("envases distintos" in a for a in r.alertas)
     nombres = {
@@ -59,9 +51,6 @@ def test_dos_marcas_distintas_no_se_combinan():
 
 
 def test_la_dosis_se_revalida_contra_la_marca_ganadora():
-    # Una dosis aceptada en su foto se vuelve a validar con la marca y la droga
-    # que quedaron. Se arma a mano: una lectura con una dosis en % sobre texto de
-    # cápsulas tiene que caer aunque la lectura original la haya aceptado.
     marca = Campo("IBUPIRAC", 0.9, "IBUPIRAC")
     droga = Campo("ibuprofeno", 0.9, "ibuprofeno")
     a = Identificacion(marca=marca, droga=droga)

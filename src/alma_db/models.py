@@ -1,23 +1,3 @@
-# Modelos ORM de la base de datos de ALMA (PostgreSQL).
-#
-# Datos de usuario únicamente: usuarios, escaneos y escaneo_campos.
-#
-# El catálogo oficial de medicamentos (Vademécum Nacional + PAMI) NO vive acá:
-# sigue siendo un CSV leído en memoria por el pipeline de identificación
-# (src/alma_model/pipeline.py), sin pasar por la base. Decisión de Ramiro:
-# mantener una única fuente de verdad para el catálogo y evitar la complejidad
-# de sincronizar dos copias del mismo dato.
-#
-# PRIVACIDAD (Ley 25.326, dato de salud sensible): no existe ninguna columna
-# para la imagen; se procesa en memoria y se descarta.
-#
-# El texto crudo del OCR tampoco se persiste. Durante un tiempo se guardó en
-# escaneos.texto_ocr para diagnosticar los escaneos reportados como incorrectos;
-# se dejó de escribir (oct 2026) porque es dato de salud y puede incluir el nombre
-# impreso del paciente. La columna se conserva, siempre nula para los escaneos
-# nuevos, para no cambiar el contrato con la aplicación ni migrar el esquema.
-# Consecuencia asumida: un reporte de error dice QUÉ falló, no POR QUÉ.
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -38,10 +18,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from alma_db.database import Base
 
-# Los conjuntos cerrados se modelan con CHECK sobre texto en vez de con tipos
-# ENUM nativos. Un ENUM de PostgreSQL es más estricto, pero agregar un valor
-# exige ALTER TYPE y el autogenerate de Alembic no detecta bien esos cambios;
-# con CHECK, sumar un valor nuevo es una migración trivial y visible en el diff.
 TIPOS_CAMPO = ("marca", "droga", "dosis")
 NIVELES = ("completo", "parcial", "insuficiente")
 # Qué dato señaló el usuario como incorrecto al reportar un escaneo.
@@ -56,9 +32,6 @@ class Usuario(Base):
     __tablename__ = "usuarios"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # Siempre en minúsculas: sin esto, "A@x.com" y "a@x.com" serían dos cuentas
-    # distintas para el UNIQUE. La normalización la hace el esquema Pydantic y
-    # el CHECK la garantiza aunque se inserte por fuera de la API.
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     nombre: Mapped[str] = mapped_column(String(120))
@@ -77,10 +50,6 @@ class Usuario(Base):
 
 
 class Escaneo(Base):
-    # Una identificación realizada por el usuario. Reemplaza a la antigua tabla
-    # "historial", que aplastaba el resultado en tres columnas de texto y un
-    # booleano: se perdían la confianza de cada campo y su verificación contra
-    # el registro. El detalle por campo vive en escaneo_campos.
 
     __tablename__ = "escaneos"
 
@@ -93,23 +62,14 @@ class Escaneo(Base):
     )
     # Cuánto se pudo leer: completo (los tres campos), parcial o insuficiente.
     nivel: Mapped[str] = mapped_column(String(20))
-    # Certeza de lo leído. Eje ortogonal a "nivel": se puede tener los tres
-    # campos con la dosis sin verificar contra el registro.
     confiable: Mapped[bool] = mapped_column(default=False)
     # Cuántas fotos se fusionaron para producir este resultado (multi-captura).
     cantidad_imagenes: Mapped[int] = mapped_column(SmallInteger, default=1)
-    # EN DESUSO: ya no se escribe (ver la cabecera). Queda nula en todo escaneo
-    # nuevo; solo puede tener texto en registros anteriores a la decisión.
     texto_ocr: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # --- Reporte del usuario ("este escaneo estuvo mal") ---
-    # Nulo mientras nadie reporte. La ausencia de reporte NO significa que el
-    # resultado fuera correcto: es una cota inferior del error, no la tasa real.
     reportado_en: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # Qué dato estuvo mal. Dirige el diagnóstico: marca y droga apuntan al CRF o
-    # al clasificador de léxico; dosis, a las reglas de validación.
     reporte_campo: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
     usuario: Mapped["Usuario"] = relationship(back_populates="escaneos")
@@ -123,9 +83,6 @@ class Escaneo(Base):
             f"reporte_campo IS NULL OR {_en('reporte_campo', CAMPOS_REPORTE)}",
             name="ck_escaneo_reporte_campo",
         ),
-        # Las dos columnas del reporte viajan juntas: o el escaneo está
-        # reportado con su motivo, o no está reportado. Un estado a medias
-        # (fecha sin campo, o campo sin fecha) sería un dato imposible de leer.
         CheckConstraint(
             "(reportado_en IS NULL) = (reporte_campo IS NULL)",
             name="ck_escaneo_reporte_completo",
@@ -134,11 +91,6 @@ class Escaneo(Base):
 
 
 class EscaneoCampo(Base):
-    # Un campo extraído en un escaneo, con su trazabilidad. Modelarlo como filas
-    # y no como nueve columnas de "escaneos" permite sumar campos nuevos sin
-    # tocar el esquema y consultar métricas por campo de forma directa.
-    #
-    # NO guarda el texto OCR crudo: es dato de salud sensible (ver cabecera).
 
     __tablename__ = "escaneo_campos"
 
@@ -150,10 +102,6 @@ class EscaneoCampo(Base):
     # El valor comunicado al usuario. Nulo si el campo no llegó al umbral.
     valor: Mapped[str | None] = mapped_column(String(200), nullable=True)
     confianza: Mapped[float] = mapped_column(Float)
-    # ¿Se pudo contrastar contra el registro oficial? La marca y la droga lo
-    # están siempre por construcción (el clasificador solo emite palabras del
-    # maestro); la dosis puede quedar en False. La verificación se hace contra
-    # el CSV en memoria durante la identificación, no contra la base.
     verificado: Mapped[bool] = mapped_column(default=True)
 
     escaneo: Mapped["Escaneo"] = relationship(back_populates="campos")
@@ -166,9 +114,6 @@ class EscaneoCampo(Base):
         UniqueConstraint("escaneo_id", "tipo", name="uq_escaneo_campo"),
     )
 
-
-# Índice declarado fuera de la clase: dentro de __table_args__ los atributos
-# todavía no son expresiones SQL utilizables (ni para ordenar).
 
 # La consulta dominante del historial: "lo mío, del más reciente al más viejo".
 Index("ix_escaneos_usuario_fecha", Escaneo.usuario_id, Escaneo.fecha.desc())

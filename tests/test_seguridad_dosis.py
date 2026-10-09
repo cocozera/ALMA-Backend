@@ -1,13 +1,3 @@
-# Garantías de seguridad sanitaria de la dosis.
-#
-# Cada caso de este archivo sale de una falla real o de una regla que la
-# historia del desarrollo justifica (docs/HISTORIA.md). Si alguno se rompe, el
-# sistema volvió a poder comunicar una dosis incorrecta, o dejó de comunicar
-# una correcta que ya comunicaba.
-#
-# Hay dos niveles: las reglas probadas aisladas, con la marca y la droga dadas
-# (no dependen de lo que prediga el CRF), y el pipeline completo sobre texto OCR.
-
 from __future__ import annotations
 
 import pytest
@@ -27,8 +17,6 @@ def _ident(marca: str | None, droga: str | None) -> Identificacion:
 
 
 class TestReglasAisladas:
-    # _validar_dosis_semantica: (estado, mensaje) con estado en
-    # verificada / sin_verificar / rechazada.
 
     def test_dosis_registrada_se_verifica(self):
         estado, _ = _validar_dosis_semantica(
@@ -57,8 +45,6 @@ class TestReglasAisladas:
         assert estado != "rechazada"
 
     def test_forma_ambigua_no_concluye(self):
-        # Si el texto menciona sólido y líquido a la vez, la regla de forma no
-        # decide nada (no puede rechazar por eso).
         estado, _ = _validar_dosis_semantica(
             _ident("IBUPIRAC", "ibuprofeno"), "4%", "comprimidos suspensión"
         )
@@ -110,8 +96,6 @@ class TestReglasAisladas:
         assert estado != "rechazada"
 
     def test_presentacion_ausente_del_registro_queda_sin_verificar(self):
-        # Registro como señal, no como veto: Tafirol Forte 650 mg es real pero
-        # no figura en el maestro. Se informa con salvedad, no se descarta.
         estado, mensaje = _validar_dosis_semantica(
             _ident("TAFIROL", "paracetamol"), "650 mg", "TAFIROL FORTE comprimidos"
         )
@@ -128,8 +112,6 @@ class TestPipelineCompleto:
         assert r.dosis.verificado and r.confiable
 
     def test_foto_real_ibupirac_con_3_por_ciento(self, ocr_cache):
-        # El texto real de la foto, con la dosis cambiada por la que el OCR leyó
-        # del diseño de la caja. Tiene que rechazarse y pedir otra foto.
         texto = ocr_cache["ibupirac600mg.jpeg"].replace("600 mg", "3%")
         r = identificar(texto)
         assert r.dosis is not None and r.dosis.valor is None
@@ -187,8 +169,6 @@ class TestPipelineCompleto:
         assert r.droga is None or r.droga.valor is None or "para" not in r.droga.valor.lower()
 
     def test_sal_quimica_no_es_marca(self):
-        # Lectura real de VENTOLIN (uso de la app, oct 2026): "base" de "Salbutamol
-        # base" salía como MARCA porque las sales se excluían solo para la droga.
         texto = (
             "Ventolin Salbutamol 5 mglml 20 ml Solución para nebulizar Industria "
             "Argentina Cada 100 mi contiene Salbutamol base (como Sutato de "
@@ -199,11 +179,7 @@ class TestPipelineCompleto:
 
 
 class TestDosisCombinadas:
-    # Una cifra que es parte de una dosis combinada no se atribuye a una sola
-    # droga: se comunica la dosis combinada completa del registro.
 
-    # Lectura real de una caja de FREVIA en el uso de la app (budesonida 160 mcg
-    # + formoterol 4,5 mcg). Antes de la regla se decía "formoterol 160 mcg".
     FREVIA = (
         "120 Inholoolonoa Frevia Budesonida 160 mcg Fumarato de formoterol "
         "dihidratado 4,5 mcg 160/4,5 micaogromos / Suspensión presurizada para "
@@ -218,14 +194,10 @@ class TestDosisCombinadas:
         assert "160 microgramos" not in r.mensaje
 
     def test_fabogesic_foto_real(self, ocr_cache):
-        # El mismo error estaba oculto en las 94 fotos: "pridinol 50 mg", cuando
-        # el pridinol es de 4 mg y el 50 es del diclofenac.
         r = identificar(ocr_cache["Fabogesic_Plen.jpeg"])
         assert r.dosis.valor == "50/4 mg"
 
     def test_dosis_simple_registrada_no_se_toca(self, ocr_cache):
-        # NABILA 5 mg es nebivolol solo; NABILA D (5/12.5 mg) es otro producto
-        # con el mismo núcleo de marca.
         r = identificar(ocr_cache["Nabila5.jpeg"])
         assert r.dosis.valor == "5 mg"
 
@@ -256,8 +228,6 @@ class TestDosisCombinadas:
 
 
 class TestMarcasCortas:
-    # Marcas de 1 o 2 caracteres ("T4"): se aceptan solo si el texto reproduce un
-    # nombre comercial COMPLETO del registro, nunca la palabra corta sola.
 
     def test_t4_foto_real(self, ocr_cache):
         r = identificar(ocr_cache["T4_Montpellier50.jpeg"])

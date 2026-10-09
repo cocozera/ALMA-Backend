@@ -1,8 +1,3 @@
-# Verificación de la configuración de producción.
-#
-# En producción la API no puede arrancar con valores de desarrollo; en
-# desarrollo, esos mismos valores no pueden impedir que arranque.
-
 from __future__ import annotations
 
 import pytest
@@ -58,8 +53,6 @@ def test_en_desarrollo_solo_avisa(monkeypatch, capsys):
 
 
 def test_la_clave_de_desarrollo_es_la_de_auth():
-    # Si alguien cambia el default de auth.py sin tocar configuracion.py, el
-    # control dejaría de detectarlo.
     import importlib
     import os
 

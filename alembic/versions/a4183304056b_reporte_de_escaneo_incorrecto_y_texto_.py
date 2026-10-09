@@ -1,10 +1,3 @@
-"""reporte de escaneo incorrecto y texto OCR para diagnostico
-
-Revision ID: a4183304056b
-Revises: fccc92373395
-Create Date: 2026-08-18 18:28:47.484519
-
-"""
 from typing import Sequence, Union
 
 from alembic import op

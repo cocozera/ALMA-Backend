@@ -1,8 +1,3 @@
-# Reglas determinísticas de la dosis: normalización, parseo y verbalización.
-#
-# La dosis nunca pasa por un modelo: todo lo que le pasa está en estas
-# funciones. Por eso se prueban una por una, sin cargar ningún modelo.
-
 from __future__ import annotations
 
 import pytest
@@ -101,8 +96,6 @@ class TestDosisHablada:
 
     @pytest.mark.parametrize("dosis", ["500 mg", "0,5 mg", "25.000 UI", "2 g/100 ml"])
     def test_nunca_altera_el_numero(self, dosis):
-        # La verbalización solo puede tocar la unidad: el número sale tal cual
-        # quedó validado.
         numero = dosis.split()[0]
         assert _dosis_hablada(dosis).startswith(numero + " ")
 

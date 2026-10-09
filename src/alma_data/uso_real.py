@@ -1,30 +1,3 @@
-# Conjunto de evaluación de uso real: capturas hechas con la app.
-#
-# Las 94 fotos del conjunto de evaluación se sacaron a propósito para evaluar:
-# buena luz, la caja centrada, sin apuro. La app, en cambio, recibe lo que la
-# persona logra encuadrar con el teléfono: con el teclado de fondo, con dos cajas
-# a la vez, movido. Este módulo junta esas capturas para medir el pipeline en
-# esas condiciones.
-#
-# Fuentes:
-#   - El registro de diagnóstico (data/debug/escaneos.jsonl), con las pruebas de
-#     la app hechas mientras estuvo activo.
-#   - La tabla escaneos de la base (texto_ocr), solo para registros anteriores
-#     a oct 2026: desde entonces la base ya no guarda el texto del OCR.
-#
-# Solo se guarda el TEXTO OCR, nunca la imagen (no existe en ninguna fuente).
-#
-# PRIVACIDAD: ese texto es dato de salud y puede incluir datos personales
-# impresos o de la escena (en una captura aparece un nombre). Por eso
-# data/uso_real/ está fuera del repositorio; lo único que se versiona es el
-# resultado agregado en data/resultados/resultados_uso_real.json.
-#
-# Flujo:
-#   1. exportar()  -> data/uso_real/capturas.csv y verdad_cajas.csv, con la caja
-#                     de cada captura SUGERIDA a partir de lo que leyó el
-#                     pipeline. Una persona la revisa y completa la verdad.
-#   2. evaluar()   -> calificación de cada captura contra la verdad de su caja.
-
 from __future__ import annotations
 
 import csv
@@ -46,9 +19,6 @@ VERDAD_CAJAS = DIR / "verdad_cajas.csv"
 COLUMNAS_CAPTURAS = ["id", "origen", "fecha", "caja_sugerida", "caja", "texto_ocr"]
 COLUMNAS_VERDAD = ["caja", "marca", "droga", "dosis", "usada_para_ajustar", "en_fotos_94"]
 
-# Cajas con las que ya se ajustó el pipeline (sección 20 de la historia: el ®
-# pegado a ENANTYUM, "Amg" de SINTROM, LOSACOR sin unidad). Sobre ellas el
-# pipeline no es independiente y se informan aparte.
 USADAS_PARA_AJUSTAR = {"ENANTYUM", "SINTROM", "LOSACOR"}
 
 VARIAS = "VARIAS"  # una captura con dos envases distintos
@@ -56,8 +26,6 @@ SIN_CAJA = "?"
 
 
 def _id(texto: str) -> str:
-    # Identificador estable derivado del texto: al volver a exportar, las
-    # etiquetas ya cargadas se conservan aunque cambie el orden de las fuentes.
     return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:10]
 
 
@@ -85,8 +53,6 @@ def _desde_debug() -> list[dict]:
 
 
 def _desde_base() -> list[dict]:
-    # La base es opcional: si no está disponible, se trabaja solo con el
-    # registro de diagnóstico.
     try:
         from sqlalchemy import select
 
@@ -106,9 +72,6 @@ def _desde_base() -> list[dict]:
 
 
 def recolectar() -> list[dict]:
-    # Capturas de uso real, sin repetidas y sin las que ya son parte de las 94
-    # fotos (las pruebas de la API con esas imágenes también quedaron en el
-    # registro, y no son uso real).
     with open(CACHE_FOTOS, encoding="utf-8") as f:
         ya_evaluadas = {v["texto"] for v in json.load(f).values()}
     vistas: set[str] = set()
@@ -125,8 +88,6 @@ def recolectar() -> list[dict]:
 
 
 def sugerir_caja(texto: str) -> str:
-    # Propuesta de agrupación a partir de la marca que leyó el pipeline. Es
-    # solo una sugerencia para acelerar el etiquetado: la confirma una persona.
     ident = identificar_captura(texto)
     if any("envases distintos" in a for a in ident.alertas):
         return VARIAS
@@ -151,9 +112,6 @@ def _escribir(path: Path, filas: list[dict], columnas: list[str]) -> None:
 
 
 def exportar() -> tuple[int, int]:
-    # Genera (o actualiza) los dos CSV de etiquetado. Es idempotente: lo que ya
-    # se revisó a mano (la caja de cada captura y la verdad de cada caja) se
-    # conserva; solo se agregan capturas y cajas nuevas.
     previas = {f["id"]: f for f in _leer(CAPTURAS)}
     capturas = []
     for c in recolectar():
@@ -171,8 +129,6 @@ def exportar() -> tuple[int, int]:
             "usada_para_ajustar": "si" if caja in USADAS_PARA_AJUSTAR else "no",
             "en_fotos_94": "si" if caja in marcas_94 else "no",
         })
-    # Una caja que quedó sin capturas (porque se corrigió la agrupación) se
-    # descarta, salvo que ya tenga verdad cargada: eso no se pierde nunca.
     en_uso = {c["caja"] for c in capturas}
     verdad = {
         k: f for k, f in verdad.items()
@@ -184,9 +140,6 @@ def exportar() -> tuple[int, int]:
 
 
 def evaluar() -> list[dict]:
-    # Califica cada captura cuya caja tenga verdad cargada. Las capturas
-    # marcadas VARIAS o "?" quedan fuera: no hay una verdad única contra la cual
-    # compararlas.
     verdad = {
         f["caja"]: f for f in _leer(VERDAD_CAJAS)
         if f["marca"] or f["droga"] or f["dosis"]

@@ -1,10 +1,3 @@
-"""quitar preferencias y los campos alias y notas de guardados
-
-Revision ID: a5178146a872
-Revises: 8a82a93daf00
-Create Date: 2026-08-16 20:45:58.903091
-
-"""
 from typing import Sequence, Union
 
 from alembic import op

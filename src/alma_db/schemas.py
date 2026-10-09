@@ -71,14 +71,10 @@ class EscaneoResp(BaseModel):
     nivel: str  # completo | parcial | insuficiente
     confiable: bool
     cantidad_imagenes: int
-    # Accesos directos: el detalle completo está en "campos", pero la vista de
-    # historial solo necesita estos tres valores.
     marca: str | None
     droga: str | None
     dosis: str | None
     campos: list[EscaneoCampoResp]
-    # En desuso: siempre null en escaneos nuevos (el texto OCR ya no se guarda).
-    # Se mantiene para no cambiar el contrato con la aplicación.
     texto_ocr: str | None
     # Nulos mientras el usuario no haya reportado el escaneo como incorrecto.
     reportado_en: datetime | None
@@ -106,7 +102,4 @@ class EscaneoResp(BaseModel):
 # --- Reporte de un escaneo incorrecto ---
 
 class ReporteReq(BaseModel):
-    # Qué dato señala el usuario como equivocado. Es un conjunto cerrado y no
-    # texto libre: dirige el diagnóstico sin abrir la puerta a que la persona
-    # escriba datos de su medicación.
     campo: Literal["marca", "droga", "dosis", "todo"]

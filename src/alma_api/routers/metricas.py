@@ -1,23 +1,3 @@
-# Métricas de uso real del sistema.
-#
-# Para qué existe: las cifras de rendimiento del modelo (F1 del CRF, exactitud
-# del clasificador, cobertura de dosis) se miden en laboratorio, sobre el
-# conjunto de 94 envases con verdad conocida. Eso deja una pregunta sin
-# responder: qué pasa cuando lo usa una persona, con su envase, su luz y su
-# pulso. Este módulo la responde agregando lo que la propia aplicación ya
-# registra en cada identificación.
-#
-# Todo lo que devuelve es AGREGADO: cuentas y promedios sobre el conjunto de
-# escaneos. No expone ninguna fila individual ni nada que identifique a un
-# usuario, por eso no exige sesión.
-#
-# Advertencia metodológica, importante para no sobreinterpretar estos números:
-# la tasa de reportes es una COTA INFERIOR del error, no la tasa de error. Que
-# un escaneo no esté reportado no significa que estuviera bien; puede que la
-# persona no se haya molestado en reportarlo, o que —siendo el usuario ciego—
-# ni siquiera se haya enterado de que el dato era incorrecto. Sirve para
-# priorizar qué arreglar, no para afirmar un porcentaje de acierto.
-
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
@@ -65,9 +45,6 @@ def metricas(db: Session = Depends(requiere_db)) -> dict:
         .where(models.Escaneo.nivel == "completo")
     )
 
-    # --- Comportamiento por campo ---
-    # Cobertura = en cuántos escaneos ese dato se pudo comunicar (valor no nulo).
-    # Es la métrica que se compara contra la de laboratorio.
     filas = db.execute(
         select(
             models.EscaneoCampo.tipo,
@@ -114,8 +91,6 @@ def metricas(db: Session = Depends(requiere_db)) -> dict:
             "imagenes_por_escaneo": round(float(imagenes_media or 0), 2),
             "imagenes_por_escaneo_completo": round(float(imagenes_media_completo or 0), 2),
         },
-        # Siempre los tres campos, con ceros si nunca se leyó ninguno: quien
-        # consume esto no debería tener que distinguir "ausente" de "cero".
         "por_campo": {t: por_campo.get(t, VACIO) for t in TIPOS},
         "reportes": {
             "total": reportados,

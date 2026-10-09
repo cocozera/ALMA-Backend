@@ -1,9 +1,3 @@
-# Cuentas, historial, reportes y métricas contra PostgreSQL real (base alma_test).
-#
-# El esquema se crea con las migraciones de Alembic, así que estos tests
-# también verifican que las migraciones producen lo que el código espera.
-# Si PostgreSQL no está levantado, se saltean.
-
 from __future__ import annotations
 
 import pytest
@@ -96,8 +90,6 @@ class TestHistorial:
     def test_la_respuesta_trae_el_id_del_escaneo_guardado(
         self, cliente_db, registrar, ocr_falso, png
     ):
-        # Es lo que permite reportar desde el resultado, con la caja en la mano,
-        # sin tener que ir a buscar el escaneo al historial.
         headers = registrar()
         ocr_falso.append(IBUPIRAC)
         id_ = _identificar(cliente_db, png, headers)["escaneo_id"]
@@ -151,8 +143,6 @@ class TestHistorial:
 
         assert cliente_db.get("/usuario/escaneos", headers=beto).json() == []
         id_ = escaneo["id"]
-        # Beto no puede ver, reportar ni borrar lo de Ana: 404, no 403, para no
-        # confirmar siquiera que ese escaneo existe.
         assert cliente_db.post(f"/usuario/escaneos/{id_}/reporte", headers=beto,
                                json={"campo": "marca"}).status_code == 404
         assert cliente_db.delete(f"/usuario/escaneos/{id_}/reporte",
@@ -176,8 +166,6 @@ class TestHistorial:
     def test_si_falla_el_guardado_el_resultado_llega_igual(
         self, cliente_db, registrar, ocr_falso, png, monkeypatch
     ):
-        # El historial es secundario: un error de base no puede costarle al
-        # usuario la identificación ya calculada.
         from sqlalchemy.exc import OperationalError
 
         from alma_api import main
@@ -278,8 +266,6 @@ class TestMetricas:
 
 class TestPrivacidadYEsquema:
     def test_ninguna_tabla_guarda_imagenes(self, db_engine):
-        # La imagen se procesa en memoria y se descarta: no hay ninguna columna
-        # binaria donde guardarla.
         insp = inspect(db_engine)
         for tabla in insp.get_table_names():
             for col in insp.get_columns(tabla):
@@ -289,10 +275,6 @@ class TestPrivacidadYEsquema:
     def test_el_texto_ocr_no_se_guarda(
         self, cliente_db, registrar, ocr_falso, png, db_engine
     ):
-        # Es dato de salud y puede incluir el nombre impreso del paciente: no se
-        # persiste en ninguna columna, ni con una sola toma ni con varias. Se
-        # verifica por SQL directo, no por la API, para que no dependa de lo que
-        # el endpoint elija mostrar.
         headers = registrar()
         con_nombre = IBUPIRAC + " Paciente: Juan Pérez"
         ocr_falso.extend([con_nombre, con_nombre, con_nombre])
@@ -323,8 +305,6 @@ class TestPrivacidadYEsquema:
     def test_cascada_definida_en_la_base_y_no_solo_en_el_orm(
         self, cliente_db, registrar, ocr_falso, png, db_engine
     ):
-        # Un borrado por SQL directo, por fuera de la aplicación, también arrastra
-        # los escaneos.
         headers = registrar()
         ocr_falso.append(IBUPIRAC)
         _identificar(cliente_db, png, headers)
@@ -342,8 +322,6 @@ class TestPrivacidadYEsquema:
         "reporte_campo) VALUES (1, 'completo', false, 1, 'marca')",
     ])
     def test_restricciones_de_la_base(self, registrar, db_engine, sql):
-        # Las reglas viven en la base, no solo en la API: email en minúsculas,
-        # niveles cerrados, reporte completo (fecha y campo juntos).
         from sqlalchemy.exc import IntegrityError
 
         registrar()
