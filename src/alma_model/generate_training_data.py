@@ -85,8 +85,6 @@ def corrupt_sequence(
     p_split: float = P_SPLIT,
     p_merge: float = P_MERGE,
 ) -> list[tuple[str, str]]:
-    # Aplica corrupciones de OCR sobre la secuencia etiquetada completa.
-    # 1) Corrupción a nivel carácter
     out = [
         (corrupt_token(t, rng) if rng.random() < p_corrupt else t, lab)
         for t, lab in pairs
@@ -132,8 +130,6 @@ def o_seg(tokens: list[str]) -> list[tuple[str, str]]:
 
 def marca_segment(row: dict, rng: random.Random) -> list[tuple[str, str]]:
     marca = row["nombre_comercial"]
-    # Si la dosis está embebida en la marca ("IBUPIRAC 600 MG"), se quita:
-    # se genera como segmento DOSIS aparte para no contaminar la clase MARCA.
     if row["dosis"] and norm(row["dosis"]) in norm(marca):
         idx = norm(marca).find(norm(row["dosis"]))
         marca = (marca[:idx] + marca[idx + len(row["dosis"]):]).strip()
@@ -229,8 +225,6 @@ LEYENDAS = [
     "Este medicamento debe ser usado bajo prescripción médica",
 ]
 
-# Clases terapéuticas: se imprimen bajo la marca y se parecen a un principio
-# activo (negativos difíciles para la clase DROGA).
 CLASES_TERAPEUTICAS = [
     "Analgésico",
     "Antifebril",
@@ -300,20 +294,6 @@ def noise_segments(row: dict, rng: random.Random) -> list[list[tuple[str, str]]]
     return [o_seg(tokens) for tokens in rng.sample(pool, k)]
 
 
-# Ruido de escena
-#
-# Texto que no pertenece a la caja pero entra en la foto: lo que hay alrededor
-# cuando la persona fotografía el envase sobre una mesa, un escritorio o una
-# biblioteca. El generador original solo simulaba la caja, y el CRF nunca vio
-# texto ajeno: ante una palabra con forma de marca al comienzo de la lectura la
-# etiquetaba como marca (falla real del uso de la app: el teclado de fondo,
-# "control option command", terminó comunicado como la marca "CONTROL").
-#
-# El vocabulario es GENÉRICO a propósito y no incluye las palabras de las
-# capturas reales (ni teclas de teclado): si se entrenara con ellas y luego se
-# midiera sobre esas mismas capturas, la mejora estaría inflada. Lo que se
-# quiere saber es si el modelo aprende a reconocer texto fuera de contexto.
-
 PALABRAS_DE_ESCENA = [
     "cuaderno", "agenda", "factura", "recibo", "ticket", "cocina", "living",
     "libro", "capítulo", "edición", "novela", "revista", "diario", "noticias",
@@ -372,8 +352,6 @@ def escena_segment(rng: random.Random) -> list[tuple[str, str]]:
 def con_ruido_de_escena(
     sequence: list[tuple[str, str]], rng: random.Random
 ) -> list[tuple[str, str]]:
-    # Inserta uno o dos fragmentos de escena: casi siempre al comienzo o al final
-    # de la lectura (lo que rodea a la caja), a veces en el medio.
     resultado = list(sequence)
     for _ in range(rng.choice([1, 1, 2])):
         lugar = rng.random()
@@ -399,8 +377,6 @@ def build_sequence(
     # Arma una secuencia tipo-caja: entidades + ruido en orden semi-realista.
     segments: list[tuple[float, list[tuple[str, str]]]] = []
 
-    # Orden canónico de una caja: marca arriba, dosis pegada, droga debajo.
-    # El jitter introduce variación de diseño entre cajas.
     segments.append((0.10 + rng.uniform(0, 0.15), marca_segment(row, rng)))
     if rng.random() < 0.35:  # la marca suele repetirse en el lateral de la caja
         segments.append((rng.uniform(0.5, 1.0), marca_segment(row, rng)))
@@ -450,19 +426,11 @@ def load_split() -> tuple[list[dict], list[dict]]:
 
 
 def main(out_dir: Path = OUT_DIR, gaz_dir: Path = GAZ_DIR, p_escena: float = 0.0) -> None:
-    # Con p_escena > 0, esa fracción de las secuencias de entrenamiento lleva
-    # ruido de escena, y se escribe además test_escena.conll (el test con ruido
-    # en todas sus secuencias). El ruido sale de un generador aparte que se
-    # aplica DESPUÉS de armar cada secuencia: el resto de los datos es idéntico
-    # al de p_escena = 0, de modo que la única diferencia entre los dos
-    # conjuntos es el ruido de escena.
     out_dir.mkdir(parents=True, exist_ok=True)
     train_rows, test_rows = load_split()
     rng = random.Random(SEED)
     rng_escena = random.Random(SEED + 1)
 
-    # Train: se conserva el orden por medicamento y se registra el grupo de cada
-    # secuencia para poder hacer validación cruzada agrupada por medicamento.
     train_seqs, groups = [], []
     for med_idx, row in enumerate(train_rows):
         for _ in range(SEQS_PER_RECORD):
@@ -487,8 +455,6 @@ def main(out_dir: Path = OUT_DIR, gaz_dir: Path = GAZ_DIR, p_escena: float = 0.0
             [con_ruido_de_escena(seq, rng_test_escena) for seq in test_seqs],
         )
 
-    # Variantes del test con niveles crecientes de corrupción OCR, para la
-    # curva de robustez. Mismos medicamentos, mismo generador, distinto ruido.
     for level in NOISE_LEVELS:
         rng_level = random.Random(SEED * 1000 + int(level * 100))
         scale = level / P_CORRUPT if P_CORRUPT else 0
@@ -505,8 +471,6 @@ def main(out_dir: Path = OUT_DIR, gaz_dir: Path = GAZ_DIR, p_escena: float = 0.0
         ]
         write_conll(out_dir / f"test_ruido_{int(level * 100):02d}.conll", seqs)
 
-    # Gazetteers: solo con medicamentos de train para no filtrar información
-    # del test (el modelo debe generalizar a medicamentos no vistos).
     marcas = {norm(t) for r in train_rows for t in tokenize(r["nombre_comercial"])}
     drogas = {
         norm(t)

@@ -24,10 +24,6 @@ def borrar_cuenta(
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(requiere_db),
 ):
-    # Derecho de supresión (Ley 25.326). El borrado en cascada está definido en
-    # la propia base (ON DELETE CASCADE) y no solo en el ORM: los escaneos y sus
-    # campos se van con el usuario aunque el borrado se ejecute por fuera de la
-    # aplicación.
     db.delete(usuario)
     db.commit()
 
@@ -71,13 +67,6 @@ def reportar_escaneo(
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(requiere_db),
 ):
-    # El usuario avisa que la identificación fue incorrecta y en qué dato. Es la
-    # única fuente de verdad de campo que tiene el sistema: sobre fotos reales no
-    # hay etiqueta salvo que la persona la aporte.
-    #
-    # Es idempotente a propósito: volver a reportar el mismo escaneo actualiza el
-    # campo señalado en vez de fallar. Tocar dos veces el botón no es un error del
-    # usuario y no debería devolver uno.
     item = db.get(models.Escaneo, item_id)
     if item is None or item.usuario_id != usuario.id:
         raise HTTPException(status_code=404, detail="No encontrado")
@@ -93,8 +82,6 @@ def deshacer_reporte(
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(requiere_db),
 ):
-    # Si el usuario se equivocó al reportar, puede retirarlo: un reporte falso
-    # ensucia la métrica igual que uno que falta.
     item = db.get(models.Escaneo, item_id)
     if item is None or item.usuario_id != usuario.id:
         raise HTTPException(status_code=404, detail="No encontrado")

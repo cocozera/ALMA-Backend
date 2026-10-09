@@ -1,17 +1,3 @@
-# Configuración de despliegue: qué tiene que cambiar antes de producción.
-#
-# En desarrollo todo tiene un valor por defecto cómodo: una clave de firma
-# conocida, CORS abierto, la contraseña "alma" en la base. Son seguros en la
-# máquina de quien desarrolla e inaceptables en un servidor real, y nada impedía
-# desplegarlos tal cual: la API arrancaba igual.
-#
-# Con ALMA_ENTORNO=produccion la API se NIEGA a arrancar si alguno sigue con su
-# valor de desarrollo. Fallar al arrancar, con la lista completa de lo que falta,
-# es preferible a descubrirlo con el servicio ya expuesto. En desarrollo (el
-# valor por defecto) no cambia nada: solo se informa cuántos ajustes quedan.
-#
-# La lista completa, con cómo resolver cada punto, está en docs/despliegue.md.
-
 from __future__ import annotations
 
 import os
@@ -19,8 +5,6 @@ import os
 ENTORNO = os.getenv("ALMA_ENTORNO", "desarrollo").strip().lower()
 PRODUCCION = ENTORNO == "produccion"
 
-# Orígenes desde los que la app web puede llamar a la API, separados por coma.
-# En desarrollo se permite cualquiera; en producción, solo el de la aplicación.
 ORIGENES = [
     o.strip() for o in os.getenv("ALMA_ORIGENES", "*").split(",") if o.strip()
 ]

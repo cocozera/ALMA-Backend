@@ -1,10 +1,3 @@
-"""quitar la tabla guardados: mis medicamentos no era un requerimiento
-
-Revision ID: fccc92373395
-Revises: a5178146a872
-Create Date: 2026-08-17 13:06:07.996012
-
-"""
 from typing import Sequence, Union
 
 from alembic import op

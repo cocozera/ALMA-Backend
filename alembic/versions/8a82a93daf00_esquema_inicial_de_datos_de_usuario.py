@@ -1,10 +1,3 @@
-"""esquema inicial de datos de usuario
-
-Revision ID: 8a82a93daf00
-Revises: 
-Create Date: 2026-08-16 19:29:44.261362
-
-"""
 from typing import Sequence, Union
 
 from alembic import op

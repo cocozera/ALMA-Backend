@@ -1,14 +1,3 @@
-# Registro de escaneos SOLO PARA PRUEBAS. Desactivado por defecto.
-#
-# ADVERTENCIA DE PRIVACIDAD: guarda el texto crudo del OCR y el resultado de cada
-# escaneo, que son datos de salud (Ley 25.326). Es una herramienta temporal de
-# diagnóstico para ver qué lee el OCR durante el desarrollo. NO debe quedar
-# activa en producción. Se activa solo si la variable de entorno ALMA_DEBUG_LOG=1;
-# sin ella, no guarda nada. El archivo generado (data/debug/) está en .gitignore.
-#
-# Para desactivar: no definir ALMA_DEBUG_LOG (o ALMA_DEBUG_LOG=0) y borrar
-# data/debug/escaneos.jsonl.
-
 from __future__ import annotations
 
 import json
@@ -36,9 +25,6 @@ def _campo(campo) -> dict | None:
 
 
 def registrar(texto_ocr: str, confianza_ocr: float, ident: Identificacion) -> None:
-    # Guarda un escaneo (texto OCR crudo + resultado) e imprime un resumen en
-    # consola. No hace nada si el modo debug está desactivado. Nunca rompe el
-    # request: cualquier error al escribir se ignora.
     if not ACTIVO:
         return
     registro = {

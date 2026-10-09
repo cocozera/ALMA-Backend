@@ -21,3 +21,6 @@ data/uso_real/
 
 # Datos sintéticos con ruido de escena (reproducibles con el notebook 12)
 data/entrenamiento_escena/
+
+# Documentación: solo local
+*.md

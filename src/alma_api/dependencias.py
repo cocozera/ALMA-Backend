@@ -19,9 +19,6 @@ SIN_PERSISTENCIA = (
 
 
 def requiere_db(db: Session | None = Depends(get_db)) -> Session:
-    # Para los endpoints que no tienen sentido sin base. Devuelve 503 (servicio no
-    # disponible) y no 500: no es un error, es un modo de ejecución elegido a
-    # propósito, y el cliente se entera del motivo en vez de ver una traza.
     if db is None:
         raise HTTPException(status_code=503, detail=SIN_PERSISTENCIA)
     return db
@@ -47,9 +44,6 @@ def usuario_opcional(
     cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session | None = Depends(get_db),
 ) -> models.Usuario | None:
-    # Devuelve el usuario si hay token válido, o None. Para endpoints que
-    # funcionan con o sin sesión: /identificar no puede exigir login.
-    # Sin base no hay a quién buscar, así que el request sigue como anónimo.
     if cred is None or db is None:
         return None
     usuario_id = leer_token(cred.credentials)

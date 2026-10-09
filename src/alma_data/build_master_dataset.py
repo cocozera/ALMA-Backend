@@ -1,4 +1,4 @@
-# Construye el dataset maestro de medicamentos unificando las tres fuentes:
+# Construye el dataset maestro de medicamentos unificando las tres fuentes
 
 from __future__ import annotations
 
@@ -14,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
-# Dosis: "500 mg", "12.5 mg", "5/50 mg", "0.5%", "50mcg/ml", "0.05 mg/1 ml",
-# "120 UI", "1 g", "500 mg/5 ml". Se busca al inicio de la presentación PAMI.
 NUM = r"\d+(?:[.,]\d+)?"
 UNIT = r"(?:mcg|µg|ug|mg|g|ui|u\.?i\.?|%)"
 DOSIS_RE = re.compile(
@@ -129,8 +127,6 @@ def merge(all_rows: list[dict]) -> list[dict]:
         # Filas corruptas en los archivos fuente (ej. línea partida en el CSV del VNM).
         if not row["nombre_comercial"] or not row["principio_activo"]:
             continue
-        # Backfill: marcas tipo "IBUPIRAC 600 MG" traen la dosis en el nombre.
-        # Se excluyen accesorios ("ULTRAFINE 30G" es calibre de aguja, no dosis).
         if not row["dosis"] and norm_key(row["principio_activo"]) != "accesorio":
             m = DOSIS_RE.search(row["nombre_comercial"])
             if m:

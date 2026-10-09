@@ -1,8 +1,3 @@
-# Contrato HTTP de la API, sin base de datos (ALMA_PERSISTIR=0).
-#
-# El OCR se reemplaza por uno que devuelve textos fijos (fixture ocr_falso):
-# lo que se prueba acá es el contrato con la app, no la lectura de la foto.
-
 from __future__ import annotations
 
 import pytest

@@ -1,9 +1,3 @@
-# Estado del resultado y frase para el lector de voz.
-#
-# En ALMA el mensaje ES el producto: es lo que la persona escucha. Estos tests
-# fijan la forma de la frase y, sobre todo, que las salvedades viajen pegadas
-# al dato.
-
 from __future__ import annotations
 
 import pytest
@@ -53,8 +47,6 @@ def test_insuficiente():
 
 
 def test_campo_rechazado_no_se_verbaliza():
-    # Un campo con valor None (rechazado) cuenta como no leído aunque tenga
-    # texto OCR: nunca puede aparecer en la frase.
     r = Identificacion(_campo("IBUPIRAC"), None, Campo(None, 0.99, "3%"),
                        alertas=["x"])
     assert "3" not in r.mensaje
@@ -74,8 +66,6 @@ FRASE_NO_RECONOCIDO = (
 
 
 def test_lectura_clara_sin_identificar():
-    # SIBIONICS (sensor de glucosa) o RELPAX (ausente del registro): el texto se
-    # leyó bien; decir "no pude leer" sería falso y pedir otra foto, inútil.
     r = Identificacion(alertas=["nada"], lectura_clara=True)
     assert r.estado == "ilegible"  # el contrato con la app no cambia
     assert r.titulo_estado == "Producto no reconocido"

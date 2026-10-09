@@ -1,9 +1,3 @@
-# Configuración de Alembic para ALMA.
-#
-# La URL de conexión NO se escribe en alembic.ini: se toma de alma_db.database,
-# que la lee de la variable de entorno DATABASE_URL. Así la migración apunta
-# siempre a la misma base que la API y no queda una contraseña en el repositorio.
-
 from __future__ import annotations
 
 import sys
@@ -24,9 +18,6 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# Detectar cambios de tipo y de valor por defecto, que Alembic ignora por
-# defecto: sin esto, un VARCHAR(120) que pasa a VARCHAR(200) no aparecería en el
-# autogenerate y la migración saldría vacía sin avisar.
 _opciones = {"compare_type": True, "compare_server_default": True}
 
 

@@ -1,8 +1,3 @@
-# Reglas determinísticas de la dosis: normalización, parseo y verbalización.
-#
-# La dosis nunca pasa por un modelo: todo lo que le pasa está en estas
-# funciones. Por eso se prueban una por una, sin cargar ningún modelo.
-
 from __future__ import annotations
 
 import pytest
@@ -72,12 +67,7 @@ class TestParseo:
         assert _numero("25.000") == 25000
         assert _numero("0.03") == 0.03
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "Falla conocida: MILES_RE acepta un cero inicial, así que '0.125' "
-        "(pramipexol 0,125 mg) se lee como ciento veinticinco. Solo afecta al "
-        "chequeo de rango de plausibilidad. Arreglo propuesto: exigir que el "
-        "primer dígito no sea cero, ^[1-9]\\d{0,2}\\.\\d{3}$."
-    ))
+    # Antes era una falla conocida (xfail): MILES_RE aceptaba un cero inicial.
     def test_decimal_con_cero_inicial_no_es_miles(self):
         assert _numero("0.125") == 0.125
 
@@ -106,8 +96,6 @@ class TestDosisHablada:
 
     @pytest.mark.parametrize("dosis", ["500 mg", "0,5 mg", "25.000 UI", "2 g/100 ml"])
     def test_nunca_altera_el_numero(self, dosis):
-        # La verbalización solo puede tocar la unidad: el número sale tal cual
-        # quedó validado.
         numero = dosis.split()[0]
         assert _dosis_hablada(dosis).startswith(numero + " ")
 
