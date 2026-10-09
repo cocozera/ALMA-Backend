@@ -63,14 +63,14 @@ def borrar_escaneo(
              summary="Reportar que un escaneo estuvo mal")
 def reportar_escaneo(
     item_id: int,
-    datos: schemas.ReporteReq,
+    datos: schemas.ReporteReq | None = None,
     usuario: models.Usuario = Depends(usuario_actual),
     db: Session = Depends(requiere_db),
 ):
     item = db.get(models.Escaneo, item_id)
     if item is None or item.usuario_id != usuario.id:
         raise HTTPException(status_code=404, detail="No encontrado")
-    item.reporte_campo = datos.campo
+    item.reporte_campo = datos.campo if datos else "todo"
     item.reportado_en = datetime.now(timezone.utc)
     db.commit()
 

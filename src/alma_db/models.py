@@ -22,6 +22,7 @@ TIPOS_CAMPO = ("marca", "droga", "dosis")
 NIVELES = ("completo", "parcial", "insuficiente")
 # Qué dato señaló el usuario como incorrecto al reportar un escaneo.
 CAMPOS_REPORTE = ("marca", "droga", "dosis", "todo")
+ROLES = ("usuario", "admin")
 
 
 def _en(columna: str, valores: tuple[str, ...]) -> str:
@@ -36,6 +37,8 @@ class Usuario(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     nombre: Mapped[str] = mapped_column(String(120))
     apellido: Mapped[str] = mapped_column(String(120))
+    # Solo un admin ve las métricas; se asigna desde el servidor (alma_db.hacer_admin).
+    rol: Mapped[str] = mapped_column(String(10), default="usuario", server_default="usuario")
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -46,6 +49,7 @@ class Usuario(Base):
 
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="ck_usuario_email_minuscula"),
+        CheckConstraint(_en("rol", ROLES), name="ck_usuario_rol"),
     )
 
 

@@ -50,6 +50,7 @@ class UsuarioResp(BaseModel):
     email: EmailStr
     nombre: str
     apellido: str
+    rol: str  # usuario | admin
 
     model_config = {"from_attributes": True}
 
@@ -102,4 +103,5 @@ class EscaneoResp(BaseModel):
 # --- Reporte de un escaneo incorrecto ---
 
 class ReporteReq(BaseModel):
-    campo: Literal["marca", "droga", "dosis", "todo"]
+    # La app reporta con un solo botón ("todo"); el detalle por campo es opcional.
+    campo: Literal["marca", "droga", "dosis", "todo"] = "todo"
