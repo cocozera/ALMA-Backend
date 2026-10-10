@@ -12,6 +12,9 @@ services:
     logging: *cloud-logging
     labels:
       servicio: db
+    # Solo dentro del servidor: se llega con un túnel SSH (DBeaver), nunca desde internet.
+    ports:
+      - "127.0.0.1:5432:5432"
 
   alma-api:
     image: southamerica-west1-docker.pkg.dev/project-9c17c3f7-e456-4ef4-aa6/alma/alma-backend:main

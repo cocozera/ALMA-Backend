@@ -14,4 +14,5 @@ else
 fi
 
 echo "Iniciando la API..."
-exec uvicorn alma_api.main:app --host 0.0.0.0 --port 8000
+# Detrás de Caddy: la IP real del cliente llega en X-Forwarded-For (para el límite de intentos).
+exec uvicorn alma_api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips "*"
