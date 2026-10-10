@@ -48,6 +48,9 @@ COPY alembic.ini .
 COPY docker-entrypoint.sh .
 RUN chmod +x docker-entrypoint.sh
 
+# Commit con el que se construyó la imagen; /salud lo informa para verificar despliegues.
+ARG ALMA_VERSION=local
+ENV ALMA_VERSION=$ALMA_VERSION
 ENV PYTHONPATH=/app/src
 EXPOSE 8000
 

@@ -22,6 +22,7 @@ def test_salud_informa_el_modo(cliente):
     assert cuerpo["estado"] == "ok"
     assert cuerpo["persistencia"] is False
     assert cuerpo["registro_debug"] is False
+    assert cuerpo["version"] == "local"
 
 
 def test_identificar_contrato(cliente, ocr_falso, png):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from contextlib import asynccontextmanager
 
@@ -143,6 +144,7 @@ def salud() -> dict:
     return {
         "estado": "ok",
         "entorno": configuracion.ENTORNO,
+        "version": os.getenv("ALMA_VERSION", "local"),
         "clases_clasificador": len(m["clases"]),
         "umbral_default": UMBRAL_DEFAULT,
         "persistencia": PERSISTIR,
