@@ -142,3 +142,25 @@ def test_log_por_escaneo_sin_datos_sensibles(cliente, ocr_falso, png, caplog):
     assert "fotos=1" in lineas[0] and "cuenta=no" in lineas[0]
     for dato in ("IBUPIRAC", "Ibuprofeno", "600"):
         assert dato not in lineas[0]
+
+
+def test_un_escaneo_no_bloquea_al_resto_de_la_api(cliente, monkeypatch, png):
+    import threading
+    import time
+
+    from alma_api import main
+    from alma_model.pipeline import identificar
+
+    def _lento(arr, umbral, preprocesar):
+        time.sleep(1.0)
+        return identificar("", umbral), "", 90.0
+
+    monkeypatch.setattr(main, "identificar_desde_array", _lento)
+    escaneo = threading.Thread(target=lambda: cliente.post(
+        "/identificar", files={"imagen": ("a.png", png, "image/png")}))
+    escaneo.start()
+    time.sleep(0.2)
+    inicio = time.perf_counter()
+    assert cliente.get("/salud").status_code == 200
+    assert time.perf_counter() - inicio < 0.5
+    escaneo.join()
