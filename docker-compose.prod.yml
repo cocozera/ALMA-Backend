@@ -14,6 +14,8 @@ services:
       servicio: db
 
   alma-api:
+    image: southamerica-west1-docker.pkg.dev/project-9c17c3f7-e456-4ef4-aa6/alma/alma-backend:main
+    build: !reset null
     logging: *cloud-logging
     labels:
       servicio: api

@@ -1,0 +1,8 @@
+[Unit]
+Description=ALMA: tomar la última imagen del backend
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=ramirolanci
+ExecStart=/home/ramirolanci/alma-backend/scripts/desplegar.sh
