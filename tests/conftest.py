@@ -23,6 +23,16 @@ import pytest  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture(autouse=True)
+def _limites_limpios():
+    # Cada test arranca sin intentos acumulados de los anteriores.
+    from alma_api import limites
+
+    limites.reiniciar()
+    yield
+    limites.reiniciar()
+
+
 # --- Pipeline ---
 
 @pytest.fixture(scope="session")

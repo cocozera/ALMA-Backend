@@ -9,13 +9,13 @@ from contextlib import asynccontextmanager
 import anyio
 import cv2
 import numpy as np
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from alma_api import configuracion, debug_log, registro
+from alma_api import configuracion, debug_log, limites, registro
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import metricas as metricas_router
@@ -169,6 +169,7 @@ async def identificar_endpoint(
         description="Aplicar preprocesamiento de imagen (OpenCV) antes del OCR. "
         "Por defecto desactivado: EasyOCR rinde mejor con la foto a color.",
     ),
+    request: Request = None,
     usuario: models.Usuario | None = Depends(usuario_opcional),
     db: Session | None = Depends(get_db),
 ) -> Respuesta:
@@ -179,33 +180,38 @@ async def identificar_endpoint(
             detail=f"Máximo {MAX_IMAGENES} imágenes por consulta.",
         )
 
+    limites.ESCANEO.verificar(f"usuario:{usuario.id}" if usuario else f"ip:{limites.ip(request)}")
+    limites.COLA_OCR.entrar()
     inicio = time.perf_counter()
     lecturas: list[tuple[Identificacion, str]] = []
     textos: list[str] = []
     confianzas: list[float] = []
-    for archivo in imagen:
-        if archivo.content_type not in TIPOS_IMAGEN:
-            raise HTTPException(
-                status_code=415,
-                detail=f"Tipo no soportado: {archivo.content_type}. Usar JPEG, PNG o WebP.",
+    try:
+        for archivo in imagen:
+            if archivo.content_type not in TIPOS_IMAGEN:
+                raise HTTPException(
+                    status_code=415,
+                    detail=f"Tipo no soportado: {archivo.content_type}. Usar JPEG, PNG o WebP.",
+                )
+            datos = await archivo.read()
+            if not datos:
+                raise HTTPException(status_code=400, detail="La imagen está vacía.")
+            if len(datos) > MAX_BYTES:
+                raise HTTPException(status_code=413, detail="La imagen supera los 15 MB.")
+
+            arr = cv2.imdecode(np.frombuffer(datos, np.uint8), cv2.IMREAD_COLOR)
+            if arr is None:
+                raise HTTPException(status_code=400, detail="No se pudo decodificar la imagen.")
+
+            parcial, texto_img, conf_img = await anyio.to_thread.run_sync(
+                identificar_desde_array, arr, umbral, preprocesar,
+                limiter=_limitador_ocr(),
             )
-        datos = await archivo.read()
-        if not datos:
-            raise HTTPException(status_code=400, detail="La imagen está vacía.")
-        if len(datos) > MAX_BYTES:
-            raise HTTPException(status_code=413, detail="La imagen supera los 15 MB.")
-
-        arr = cv2.imdecode(np.frombuffer(datos, np.uint8), cv2.IMREAD_COLOR)
-        if arr is None:
-            raise HTTPException(status_code=400, detail="No se pudo decodificar la imagen.")
-
-        parcial, texto_img, conf_img = await anyio.to_thread.run_sync(
-            identificar_desde_array, arr, umbral, preprocesar,
-            limiter=_limitador_ocr(),
-        )
-        lecturas.append((parcial, texto_img))
-        textos.append(texto_img)
-        confianzas.append(conf_img)
+            lecturas.append((parcial, texto_img))
+            textos.append(texto_img)
+            confianzas.append(conf_img)
+    finally:
+        limites.COLA_OCR.salir()
 
     ident = fusionar(lecturas, umbral)
     texto = "\n".join(textos)
