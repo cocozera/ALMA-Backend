@@ -127,3 +127,40 @@ def test_sin_persistencia_los_endpoints_de_cuenta_dan_503(cliente, metodo, ruta)
 
 def test_debug_desactivado_da_404(cliente):
     assert cliente.get("/debug/escaneos").status_code == 404
+
+
+def test_log_por_escaneo_sin_datos_sensibles(cliente, ocr_falso, png, caplog):
+    import logging
+
+    ocr_falso.append("IBUPIRAC Ibuprofeno 600 mg 10 Cápsulas Blandas")
+    with caplog.at_level(logging.INFO, logger="alma"):
+        r = cliente.post("/identificar", files={"imagen": ("a.png", png, "image/png")})
+    assert r.status_code == 200
+    lineas = [m for m in caplog.messages if m.startswith("escaneo ")]
+    assert len(lineas) == 1
+    assert "estado=reconocido" in lineas[0] and "leidos=marca,droga,dosis" in lineas[0]
+    assert "fotos=1" in lineas[0] and "cuenta=no" in lineas[0]
+    for dato in ("IBUPIRAC", "Ibuprofeno", "600"):
+        assert dato not in lineas[0]
+
+
+def test_un_escaneo_no_bloquea_al_resto_de_la_api(cliente, monkeypatch, png):
+    import threading
+    import time
+
+    from alma_api import main
+    from alma_model.pipeline import identificar
+
+    def _lento(arr, umbral, preprocesar):
+        time.sleep(1.0)
+        return identificar("", umbral), "", 90.0
+
+    monkeypatch.setattr(main, "identificar_desde_array", _lento)
+    escaneo = threading.Thread(target=lambda: cliente.post(
+        "/identificar", files={"imagen": ("a.png", png, "image/png")}))
+    escaneo.start()
+    time.sleep(0.2)
+    inicio = time.perf_counter()
+    assert cliente.get("/salud").status_code == 200
+    assert time.perf_counter() - inicio < 0.5
+    escaneo.join()

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import asynccontextmanager
 
+import anyio
 import cv2
 import numpy as np
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
@@ -12,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from alma_api import configuracion, debug_log
+from alma_api import configuracion, debug_log, registro
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import metricas as metricas_router
@@ -28,6 +30,7 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    registro.configurar()
     configuracion.verificar()
     if PERSISTIR:
         verificar_esquema()
@@ -66,6 +69,16 @@ app.include_router(metricas_router.router)
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB
 MAX_IMAGENES = 3
+
+# OCR fuera del event loop y de a uno: no frena al resto de la API ni duplica memoria.
+_limite_ocr: anyio.CapacityLimiter | None = None
+
+
+def _limitador_ocr() -> anyio.CapacityLimiter:
+    global _limite_ocr
+    if _limite_ocr is None:
+        _limite_ocr = anyio.CapacityLimiter(1)
+    return _limite_ocr
 
 
 # Esquemas de respuesta
@@ -164,6 +177,7 @@ async def identificar_endpoint(
             detail=f"Máximo {MAX_IMAGENES} imágenes por consulta.",
         )
 
+    inicio = time.perf_counter()
     lecturas: list[tuple[Identificacion, str]] = []
     textos: list[str] = []
     confianzas: list[float] = []
@@ -183,7 +197,10 @@ async def identificar_endpoint(
         if arr is None:
             raise HTTPException(status_code=400, detail="No se pudo decodificar la imagen.")
 
-        parcial, texto_img, conf_img = identificar_desde_array(arr, umbral, preprocesar)
+        parcial, texto_img, conf_img = await anyio.to_thread.run_sync(
+            identificar_desde_array, arr, umbral, preprocesar,
+            limiter=_limitador_ocr(),
+        )
         lecturas.append((parcial, texto_img))
         textos.append(texto_img)
         confianzas.append(conf_img)
@@ -206,10 +223,17 @@ async def identificar_endpoint(
             )
             db.commit()
             escaneo_id = escaneo.id
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             db.rollback()
-            print(f"[ALMA] no se pudo guardar el escaneo del usuario "
-                  f"{usuario.id}: {e}")
+            registro.log.exception("no se pudo guardar el escaneo")
+
+    registro.escaneo(
+        ident,
+        fotos=len(imagen),
+        segundos=time.perf_counter() - inicio,
+        con_cuenta=usuario is not None,
+        guardado=escaneo_id is not None,
+    )
 
     return Respuesta.desde(ident, texto, conf_ocr, escaneo_id)
 

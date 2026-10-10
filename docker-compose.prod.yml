@@ -1,0 +1,44 @@
+# Producción: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Suma Caddy (HTTPS en 80/443) y deja la API accesible solo a través de él.
+# Los logs de los tres servicios van a Cloud Logging (consola de Google Cloud).
+
+x-logging: &cloud-logging
+  driver: gcplogs
+  options:
+    labels: servicio
+
+services:
+  db:
+    logging: *cloud-logging
+    labels:
+      servicio: db
+
+  alma-api:
+    logging: *cloud-logging
+    labels:
+      servicio: api
+    ports: !reset []
+    environment:
+      ALMA_ENTORNO: produccion
+
+  caddy:
+    image: caddy:2-alpine
+    logging: *cloud-logging
+    labels:
+      servicio: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ALMA_DOMINIO: ${ALMA_DOMINIO:?Definir ALMA_DOMINIO en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - alma-api
+
+volumes:
+  caddy_data:
+  caddy_config:
