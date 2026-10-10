@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import asynccontextmanager
 
 import cv2
@@ -12,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from alma_api import configuracion, debug_log
+from alma_api import configuracion, debug_log, registro
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import metricas as metricas_router
@@ -28,6 +29,7 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    registro.configurar()
     configuracion.verificar()
     if PERSISTIR:
         verificar_esquema()
@@ -164,6 +166,7 @@ async def identificar_endpoint(
             detail=f"Máximo {MAX_IMAGENES} imágenes por consulta.",
         )
 
+    inicio = time.perf_counter()
     lecturas: list[tuple[Identificacion, str]] = []
     textos: list[str] = []
     confianzas: list[float] = []
@@ -206,10 +209,17 @@ async def identificar_endpoint(
             )
             db.commit()
             escaneo_id = escaneo.id
-        except SQLAlchemyError as e:
+        except SQLAlchemyError:
             db.rollback()
-            print(f"[ALMA] no se pudo guardar el escaneo del usuario "
-                  f"{usuario.id}: {e}")
+            registro.log.exception("no se pudo guardar el escaneo")
+
+    registro.escaneo(
+        ident,
+        fotos=len(imagen),
+        segundos=time.perf_counter() - inicio,
+        con_cuenta=usuario is not None,
+        guardado=escaneo_id is not None,
+    )
 
     return Respuesta.desde(ident, texto, conf_ocr, escaneo_id)
 

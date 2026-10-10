@@ -127,3 +127,18 @@ def test_sin_persistencia_los_endpoints_de_cuenta_dan_503(cliente, metodo, ruta)
 
 def test_debug_desactivado_da_404(cliente):
     assert cliente.get("/debug/escaneos").status_code == 404
+
+
+def test_log_por_escaneo_sin_datos_sensibles(cliente, ocr_falso, png, caplog):
+    import logging
+
+    ocr_falso.append("IBUPIRAC Ibuprofeno 600 mg 10 Cápsulas Blandas")
+    with caplog.at_level(logging.INFO, logger="alma"):
+        r = cliente.post("/identificar", files={"imagen": ("a.png", png, "image/png")})
+    assert r.status_code == 200
+    lineas = [m for m in caplog.messages if m.startswith("escaneo ")]
+    assert len(lineas) == 1
+    assert "estado=reconocido" in lineas[0] and "leidos=marca,droga,dosis" in lineas[0]
+    assert "fotos=1" in lineas[0] and "cuenta=no" in lineas[0]
+    for dato in ("IBUPIRAC", "Ibuprofeno", "600"):
+        assert dato not in lineas[0]
