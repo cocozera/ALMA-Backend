@@ -13,7 +13,7 @@ concurrency:
 env:
   REGISTRO: southamerica-west1-docker.pkg.dev
   IMAGEN: southamerica-west1-docker.pkg.dev/project-9c17c3f7-e456-4ef4-aa6/alma/alma-backend
-  URL_PRODUCCION: https://34-176-55-215.sslip.io
+  URL_PRODUCCION: https://alma-app.com.ar
 
 jobs:
   tests:
