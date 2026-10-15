@@ -1,5 +1,6 @@
 # Proxy HTTPS delante de la API: Caddy pide y renueva el certificado de Let's Encrypt solo.
-{$ALMA_DOMINIO} {
+# ALMA_DOMINIOS admite varios separados por coma, para servir el dominio nuevo y el viejo a la vez.
+{$ALMA_DOMINIOS} {
 	request_body {
 		max_size 50MB
 	}

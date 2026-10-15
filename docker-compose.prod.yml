@@ -37,6 +37,8 @@ services:
       - "443:443"
     environment:
       ALMA_DOMINIO: ${ALMA_DOMINIO:?Definir ALMA_DOMINIO en .env}
+      # Todos los nombres que sirve Caddy; si no se define, solo el principal.
+      ALMA_DOMINIOS: ${ALMA_DOMINIOS:-${ALMA_DOMINIO}}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
