@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from alma_api import configuracion, debug_log, limites, registro
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
+from alma_api.routers import cuenta as cuenta_router
 from alma_api.routers import metricas as metricas_router
 from alma_api.routers import usuario as usuario_router
 from alma_db import escaneos as repo_escaneos
@@ -66,6 +67,7 @@ app.add_middleware(
 app.include_router(auth_router.router)
 app.include_router(usuario_router.router)
 app.include_router(metricas_router.router)
+app.include_router(cuenta_router.router)
 
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB

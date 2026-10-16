@@ -23,6 +23,7 @@ NIVELES = ("completo", "parcial", "insuficiente")
 # Qué dato señaló el usuario como incorrecto al reportar un escaneo.
 CAMPOS_REPORTE = ("marca", "droga", "dosis", "todo")
 ROLES = ("usuario", "admin")
+TIPOS_ENLACE = ("confirmar", "contrasena")
 
 
 def _en(columna: str, valores: tuple[str, ...]) -> str:
@@ -39,11 +40,18 @@ class Usuario(Base):
     apellido: Mapped[str] = mapped_column(String(120))
     # Solo un admin ve las métricas; se asigna desde el servidor (alma_db.hacer_admin).
     rol: Mapped[str] = mapped_column(String(10), default="usuario", server_default="usuario")
+    # Nulo hasta que la persona toca el enlace del mail; la cuenta funciona igual.
+    email_confirmado_en: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
     escaneos: Mapped[list["Escaneo"]] = relationship(
+        back_populates="usuario", cascade="all, delete-orphan"
+    )
+    enlaces: Mapped[list["EnlaceEmail"]] = relationship(
         back_populates="usuario", cascade="all, delete-orphan"
     )
 
@@ -116,6 +124,32 @@ class EscaneoCampo(Base):
             "confianza >= 0 AND confianza <= 1", name="ck_escaneo_campo_confianza"
         ),
         UniqueConstraint("escaneo_id", "tipo", name="uq_escaneo_campo"),
+    )
+
+
+class EnlaceEmail(Base):
+    # Enlaces de un solo uso que van por mail. Se guarda solo el hash del token.
+
+    __tablename__ = "enlaces_email"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="CASCADE"), index=True
+    )
+    tipo: Mapped[str] = mapped_column(String(12))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expira_en: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    usado_en: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    usuario: Mapped["Usuario"] = relationship(back_populates="enlaces")
+
+    __table_args__ = (
+        CheckConstraint(_en("tipo", TIPOS_ENLACE), name="ck_enlace_tipo"),
     )
 
 

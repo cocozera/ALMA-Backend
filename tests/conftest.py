@@ -148,3 +148,14 @@ def registrar(cliente_db):
         return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
     return _registrar
+
+
+@pytest.fixture
+def buzon(monkeypatch):
+    # Junta los mails en una lista en vez de mandarlos a Resend.
+    from alma_api import correo
+
+    mails: list[dict] = []
+    monkeypatch.setattr(correo, "CLAVE", "clave-de-tests")
+    monkeypatch.setattr(correo, "_mandar", mails.append)
+    return mails

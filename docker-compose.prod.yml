@@ -25,6 +25,8 @@ services:
     ports: !reset []
     environment:
       ALMA_ENTORNO: produccion
+      ALMA_URL_PUBLICA: https://${ALMA_DOMINIO}
+      ALMA_RESEND_CLAVE: ${ALMA_RESEND_CLAVE:-}
 
   caddy:
     image: caddy:2-alpine
