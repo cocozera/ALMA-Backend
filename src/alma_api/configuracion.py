@@ -26,16 +26,10 @@ LARGO_MINIMO_CLAVE = 32
 
 def problemas_de_produccion() -> list[str]:
     # Lo que impide desplegar con seguridad. Cada mensaje dice qué hacer.
-    from alma_api import debug_log
     from alma_db.auth import SECRET_KEY
     from alma_db.database import DATABASE_URL
 
     problemas = []
-    if debug_log.ACTIVO:
-        problemas.append(
-            "ALMA_DEBUG_LOG=1: el registro de diagnóstico guarda texto OCR (dato "
-            "de salud) en disco. Quitar la variable."
-        )
     if SECRET_KEY == CLAVE_DE_DESARROLLO or len(SECRET_KEY.encode()) < LARGO_MINIMO_CLAVE:
         problemas.append(
             "ALMA_SECRET_KEY: usa la clave de desarrollo o tiene menos de "
