@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import time
 from contextlib import asynccontextmanager
@@ -15,14 +16,14 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from alma_api import configuracion, debug_log, limites, registro
+from alma_api import configuracion, limites, registro
 from alma_api.dependencias import usuario_opcional
 from alma_api.routers import auth as auth_router
 from alma_api.routers import cuenta as cuenta_router
 from alma_api.routers import metricas as metricas_router
 from alma_api.routers import usuario as usuario_router
 from alma_db import escaneos as repo_escaneos
-from alma_db import models
+from alma_db import models, retencion
 from alma_db.database import PERSISTIR, get_db, verificar_esquema
 from alma_model.pipeline import (
     Campo, Identificacion, UMBRAL_DEFAULT, _modelos, fusionar, marcar_lectura_clara,
@@ -34,15 +35,29 @@ from alma_ocr.ocr_easy import identificar_desde_array_easy as identificar_desde_
 async def lifespan(app: FastAPI):
     registro.configurar()
     configuracion.verificar()
+    limpieza = None
     if PERSISTIR:
         verificar_esquema()
+        limpieza = asyncio.create_task(_limpieza_diaria())
     else:
         print("[ALMA] ALMA_PERSISTIR=0 — modo sin persistencia: no se escribe "
               "nada en la base y los endpoints de cuenta responden 503.")
-    if debug_log.ACTIVO:
-        print(f"[ALMA] ALMA_DEBUG_LOG=1 — registro de diagnóstico activo en "
-              f"{debug_log.ARCHIVO}. Desactivarlo antes de producción.")
     yield
+    if limpieza is not None:
+        limpieza.cancel()
+
+
+async def _limpieza_diaria() -> None:
+    # Arranca unos minutos después de levantar la API y repite una vez por día.
+    await asyncio.sleep(300)
+    while True:
+        try:
+            escaneos, enlaces = await anyio.to_thread.run_sync(retencion.limpiar_ahora)
+            registro.log.info("retencion escaneos_borrados=%d enlaces_borrados=%d",
+                              escaneos, enlaces)
+        except Exception as e:  # noqa: BLE001
+            registro.log.error("retencion fallo: %s", e.__class__.__name__)
+        await asyncio.sleep(24 * 60 * 60)
 
 
 app = FastAPI(
@@ -155,7 +170,6 @@ def salud() -> dict:
         "clases_clasificador": len(m["clases"]),
         "umbral_default": UMBRAL_DEFAULT,
         "persistencia": PERSISTIR,
-        "registro_debug": debug_log.ACTIVO,
     }
 
 
@@ -224,8 +238,6 @@ async def identificar_endpoint(
     texto = "\n".join(textos)
     conf_ocr = max(confianzas) if confianzas else 0.0
     marcar_lectura_clara(ident, texto, conf_ocr)
-
-    debug_log.registrar(texto, conf_ocr, ident)
 
     escaneo_id: int | None = None
     if usuario is not None and db is not None:

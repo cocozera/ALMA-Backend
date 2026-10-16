@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from alma_api import configuracion, debug_log
+from alma_api import configuracion
 from alma_db import auth, database
 
 CLAVE_BUENA = "k" * 48
@@ -15,7 +15,6 @@ def produccion_correcta(monkeypatch):
     monkeypatch.setattr(configuracion, "ORIGENES", ["https://app.alma.example"])
     monkeypatch.setattr(auth, "SECRET_KEY", CLAVE_BUENA)
     monkeypatch.setattr(database, "DATABASE_URL", URL_BUENA)
-    monkeypatch.setattr(debug_log, "ACTIVO", False)
 
 
 def test_produccion_bien_configurada_arranca(produccion_correcta):
@@ -24,7 +23,6 @@ def test_produccion_bien_configurada_arranca(produccion_correcta):
 
 
 @pytest.mark.parametrize("ajuste, palabra", [
-    ((debug_log, "ACTIVO", True), "ALMA_DEBUG_LOG"),
     ((auth, "SECRET_KEY", configuracion.CLAVE_DE_DESARROLLO), "ALMA_SECRET_KEY"),
     ((auth, "SECRET_KEY", "corta"), "ALMA_SECRET_KEY"),
     ((configuracion, "ORIGENES", ["*"]), "ALMA_ORIGENES"),
@@ -38,11 +36,11 @@ def test_cada_valor_de_desarrollo_impide_arrancar(produccion_correcta, monkeypat
 
 def test_informa_todos_los_problemas_juntos(produccion_correcta, monkeypatch):
     # Una sola corrida tiene que decir todo lo que falta, no de a uno.
-    monkeypatch.setattr(debug_log, "ACTIVO", True)
+    monkeypatch.setattr(auth, "SECRET_KEY", "corta")
     monkeypatch.setattr(configuracion, "ORIGENES", ["*"])
     with pytest.raises(RuntimeError) as e:
         configuracion.verificar()
-    assert "ALMA_DEBUG_LOG" in str(e.value) and "ALMA_ORIGENES" in str(e.value)
+    assert "ALMA_SECRET_KEY" in str(e.value) and "ALMA_ORIGENES" in str(e.value)
 
 
 def test_en_desarrollo_solo_avisa(monkeypatch, capsys):

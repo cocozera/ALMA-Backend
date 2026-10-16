@@ -9,10 +9,11 @@ from alma_model.evaluacion import calificar
 from alma_model.pipeline import fusionar, identificar
 
 ROOT = Path(__file__).resolve().parents[2]
-DEBUG_LOG = ROOT / "data" / "debug" / "escaneos.jsonl"
 CACHE_FOTOS = ROOT / "data" / "cache" / "ocr_easy.json"
 VERDAD_FOTOS = ROOT / "data" / "fotos" / "verdad.csv"
 DIR = ROOT / "data" / "uso_real"
+# El registro de diagnóstico ya no existe; lo que juntó quedó guardado acá.
+DEBUG_LOG = DIR / "escaneos_debug.jsonl"
 CAPTURAS = DIR / "capturas.csv"
 VERDAD_CAJAS = DIR / "verdad_cajas.csv"
 

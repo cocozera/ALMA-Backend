@@ -63,8 +63,8 @@ document.getElementById('ver').addEventListener('change', function (e) {
 """
 
 ENLACE_VENCIDO_CONTRASENA = (
-    "Este enlace ya no sirve. Puede que ya lo hayas usado o que haya pasado más de "
-    "una hora. Pedí uno nuevo desde la app de ALMA, con el botón Olvidé mi contraseña."
+    "Este enlace ya no sirve. Puede que ya lo hayas usado o que hayan pasado más de "
+    "10 minutos. Pedí uno nuevo desde la app de ALMA, con el botón Olvidé mi contraseña."
 )
 
 

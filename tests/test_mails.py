@@ -106,7 +106,7 @@ class TestContrasena:
         assert r.status_code == 410
         assert cliente_db.get(f"/cuenta/contrasena?token={token}").status_code == 410
 
-    def test_vence_a_la_hora(self, cliente_db, registrar, buzon, db_engine):
+    def test_vence_a_los_10_minutos(self, cliente_db, registrar, buzon, db_engine):
         registrar()
         token = self._pedir(cliente_db, buzon)
         with db_engine.begin() as con:
@@ -135,6 +135,31 @@ class TestContrasena:
         codigos = [cliente_db.post("/auth/olvide", json={"email": "ana@example.com"}).status_code
                    for _ in range(4)]
         assert codigos == [204, 204, 204, 429]
+
+    def test_dura_10_minutos_y_al_usarse_se_borra(self, cliente_db, registrar, buzon, db_engine):
+        registrar()
+        self._pedir(cliente_db, buzon)
+        with db_engine.connect() as con:
+            dura = con.execute(text(
+                "SELECT expira_en - creado_en FROM enlaces_email WHERE tipo = 'contrasena'"
+            )).scalar_one()
+        assert timedelta(minutes=9) < dura <= timedelta(minutes=10, seconds=5)
+        token = _token(buzon[-1])
+        cliente_db.post("/cuenta/contrasena", data={"token": token, "password": "nueva456"})
+        with db_engine.connect() as con:
+            assert con.execute(text(
+                "SELECT count(*) FROM enlaces_email WHERE tipo = 'contrasena'")).scalar_one() == 0
+
+    def test_confirmar_borra_todos_los_enlaces_de_confirmar(
+        self, cliente_db, registrar, buzon, db_engine
+    ):
+        headers = registrar()
+        cliente_db.post("/usuario/confirmacion", headers=headers)
+        cliente_db.post("/auth/confirmar", json={"token": _token(buzon[0])})
+        with db_engine.connect() as con:
+            assert con.execute(text("SELECT count(*) FROM enlaces_email")).scalar_one() == 0
+        assert cliente_db.post("/auth/confirmar",
+                               json={"token": _token(buzon[1])}).status_code == 410
 
     def test_el_token_no_se_guarda_en_claro(self, cliente_db, registrar, buzon, db_engine):
         registrar()

@@ -77,7 +77,7 @@ def confirmar_email(para: str, nombre: str, token: str) -> None:
               "que este email es tuyo.",
         boton="Confirmar mi email",
         url=enlace("/cuenta/confirmar", token),
-        pie="El enlace sirve por 7 días. Si no creaste una cuenta en ALMA, "
+        pie="El enlace sirve por 10 minutos. Si no creaste una cuenta en ALMA, "
             "ignorá este mensaje.",
     )
 
@@ -91,6 +91,6 @@ def cambiar_contrasena(para: str, nombre: str, token: str) -> None:
               "y escribí la nueva.",
         boton="Cambiar mi contraseña",
         url=enlace("/cuenta/contrasena", token),
-        pie="El enlace sirve por una hora y una sola vez. Si no lo pediste, "
+        pie="El enlace sirve por 10 minutos y una sola vez. Si no lo pediste, "
             "ignorá este mensaje: tu contraseña sigue igual.",
     )

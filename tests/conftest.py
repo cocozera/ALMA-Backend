@@ -11,7 +11,6 @@ if not os.environ["DATABASE_URL"].rsplit("/", 1)[-1].endswith("_test"):
         "Los tests vacían la base en cada corrida: DATABASE_URL tiene que "
         "apuntar a una base cuyo nombre termine en '_test'."
     )
-os.environ["ALMA_DEBUG_LOG"] = "0"
 os.environ.setdefault("ALMA_SECRET_KEY", "clave-de-tests-de-al-menos-32-bytes")
 
 from pathlib import Path  # noqa: E402
