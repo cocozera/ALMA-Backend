@@ -4,5 +4,12 @@
 	request_body {
 		max_size 50MB
 	}
-	reverse_proxy alma-api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy alma-api:8000 {
+		header_down -Server
+	}
 }

@@ -55,6 +55,10 @@ app = FastAPI(
     ),
     version="1.1.0",
     lifespan=lifespan,
+    # En producción no se publica el mapa de la API.
+    docs_url=None if configuracion.PRODUCCION else "/docs",
+    redoc_url=None if configuracion.PRODUCCION else "/redoc",
+    openapi_url=None if configuracion.PRODUCCION else "/openapi.json",
 )
 
 app.add_middleware(
@@ -249,12 +253,3 @@ async def identificar_endpoint(
     return Respuesta.desde(ident, texto, conf_ocr, escaneo_id)
 
 
-@app.get("/debug/escaneos", summary="[PRUEBAS] Últimos escaneos guardados")
-def debug_escaneos(n: int = Query(50, ge=1, le=500)) -> dict:
-    if not debug_log.ACTIVO:
-        raise HTTPException(
-            status_code=404,
-            detail="Registro de escaneos desactivado (definir ALMA_DEBUG_LOG=1).",
-        )
-    escaneos = debug_log.leer_ultimos(n)
-    return {"cantidad": len(escaneos), "escaneos": escaneos}

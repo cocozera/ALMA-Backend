@@ -44,6 +44,10 @@ class Usuario(Base):
     email_confirmado_en: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Los tokens emitidos antes de esta fecha ya no sirven; se fija al cambiar la contraseña.
+    sesiones_desde: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

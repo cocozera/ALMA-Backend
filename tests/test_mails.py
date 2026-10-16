@@ -41,13 +41,20 @@ class TestConfirmacion:
         assert cliente_db.get("/cuenta/confirmar?token=inventado").status_code == 410
         assert cliente_db.get("/cuenta/confirmar").status_code == 410
 
-    def test_reenviar_anula_el_enlace_anterior(self, cliente_db, registrar, buzon):
+    def test_reenviar_no_anula_el_mail_anterior(self, cliente_db, registrar, buzon):
         headers = registrar()
         viejo = _token(buzon[0])
         assert cliente_db.post("/usuario/confirmacion", headers=headers).status_code == 204
-        nuevo = _token(buzon[1])
-        assert cliente_db.get(f"/cuenta/confirmar?token={viejo}").status_code == 410
-        assert cliente_db.get(f"/cuenta/confirmar?token={nuevo}").status_code == 200
+        assert cliente_db.post("/auth/confirmar", json={"token": viejo}).status_code == 204
+        assert _perfil(cliente_db, headers)["email_confirmado"] is True
+
+    def test_pedir_otra_contrasena_anula_el_enlace_anterior(self, cliente_db, registrar, buzon):
+        registrar()
+        cliente_db.post("/auth/olvide", json={"email": "ana@example.com"})
+        viejo = _token(buzon[-1])
+        cliente_db.post("/auth/olvide", json={"email": "ana@example.com"})
+        assert cliente_db.post("/auth/contrasena/vigente",
+                               json={"token": viejo}).status_code == 410
 
     def test_ya_confirmado_no_manda_otro(self, cliente_db, registrar, buzon):
         headers = registrar()
@@ -212,3 +219,42 @@ def test_los_tokens_no_quedan_en_los_logs():
     filtro.filter(record)
     assert "secreto" not in record.getMessage()
     assert "token=oculto&x=1" in record.getMessage()
+
+
+class TestSesion:
+    def test_renovar_da_un_token_nuevo_que_sirve(self, cliente_db, registrar):
+        headers = registrar()
+        r = cliente_db.post("/auth/renovar", headers=headers)
+        assert r.status_code == 200
+        nuevo = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert cliente_db.get("/usuario/perfil", headers=nuevo).status_code == 200
+
+    def test_renovar_exige_sesion(self, cliente_db):
+        assert cliente_db.post("/auth/renovar").status_code == 401
+
+    def test_cambiar_la_contrasena_cierra_las_sesiones(self, cliente_db, registrar, buzon):
+        import time
+
+        headers = registrar()
+        time.sleep(1.1)
+        cliente_db.post("/auth/olvide", json={"email": "ana@example.com"})
+        token = _token(buzon[-1])
+        cliente_db.post("/auth/contrasena", json={"token": token, "password": "nueva456"})
+        assert cliente_db.get("/usuario/perfil", headers=headers).status_code == 401
+        login = cliente_db.post("/auth/login",
+                                json={"email": "ana@example.com", "password": "nueva456"})
+        nuevo = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        assert cliente_db.get("/usuario/perfil", headers=nuevo).status_code == 200
+
+    def test_los_tokens_viejos_sin_fecha_siguen_sirviendo(self, cliente_db, registrar):
+        from datetime import datetime, timedelta, timezone
+
+        import jwt
+
+        from alma_db.auth import ALGORITHM, SECRET_KEY
+
+        registrar()
+        viejo = jwt.encode({"sub": "1", "exp": datetime.now(timezone.utc) + timedelta(days=1)},
+                           SECRET_KEY, algorithm=ALGORITHM)
+        r = cliente_db.get("/usuario/perfil", headers={"Authorization": f"Bearer {viejo}"})
+        assert r.status_code == 200

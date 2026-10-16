@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from alma_api import correo, limites
-from alma_api.dependencias import requiere_db
+from alma_api.dependencias import requiere_db, usuario_actual
 from alma_db import enlaces, models, schemas
 from alma_db.auth import crear_token, hash_password, verificar_password
 
@@ -87,3 +87,9 @@ def nueva_contrasena(datos: schemas.NuevaContrasenaReq, request: Request,
     if enlace is None:
         raise HTTPException(status_code=410, detail=ENLACE_VENCIDO)
     enlaces.cambiar_contrasena(db, enlace, hash_password(datos.password))
+
+
+@router.post("/renovar", response_model=schemas.TokenResp, summary="Renovar la sesión")
+def renovar(usuario: models.Usuario = Depends(usuario_actual)):
+    # La app lo llama al abrirse: mientras se use, la sesión no vence.
+    return schemas.TokenResp(access_token=crear_token(usuario.id))

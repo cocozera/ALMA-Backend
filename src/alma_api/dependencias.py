@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from alma_db import models
-from alma_db.auth import leer_token
+from alma_db.auth import leer_token, sesion_vigente
 from alma_db.database import get_db
 
 _bearer = HTTPBearer(auto_error=False)
@@ -31,12 +31,14 @@ def usuario_actual(
     # Exige un token válido. Usar en endpoints que requieren sesión.
     if cred is None:
         raise HTTPException(status_code=401, detail="Se requiere autenticación")
-    usuario_id = leer_token(cred.credentials)
-    if usuario_id is None:
+    leido = leer_token(cred.credentials)
+    if leido is None:
         raise HTTPException(status_code=401, detail="Token inválido o expirado")
-    usuario = db.get(models.Usuario, usuario_id)
+    usuario = db.get(models.Usuario, leido[0])
     if usuario is None:
         raise HTTPException(status_code=401, detail="Usuario no encontrado")
+    if not sesion_vigente(usuario, leido[1]):
+        raise HTTPException(status_code=401, detail="Token inválido o expirado")
     return usuario
 
 
@@ -46,10 +48,13 @@ def usuario_opcional(
 ) -> models.Usuario | None:
     if cred is None or db is None:
         return None
-    usuario_id = leer_token(cred.credentials)
-    if usuario_id is None:
+    leido = leer_token(cred.credentials)
+    if leido is None:
         return None
-    return db.get(models.Usuario, usuario_id)
+    usuario = db.get(models.Usuario, leido[0])
+    if usuario is None or not sesion_vigente(usuario, leido[1]):
+        return None
+    return usuario
 
 
 def requiere_admin(usuario: models.Usuario = Depends(usuario_actual)) -> models.Usuario:
