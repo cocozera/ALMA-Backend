@@ -65,6 +65,25 @@ class OlvideReq(BaseModel):
         return v.lower()
 
 
+class EnlaceReq(BaseModel):
+    token: str = Field(max_length=200)
+
+
+class EnlaceVigenteResp(BaseModel):
+    email: EmailStr
+
+
+class NuevaContrasenaReq(EnlaceReq):
+    password: str = Field(min_length=LARGO_MINIMO_CONTRASENA, max_length=LARGO_MAXIMO_CONTRASENA)
+
+    @field_validator("password")
+    @classmethod
+    def _entra_en_bcrypt(cls, v: str) -> str:
+        if contrasena_demasiado_larga(v):
+            raise ValueError("la contraseña es demasiado larga")
+        return v
+
+
 class TokenResp(BaseModel):
     access_token: str
     token_type: str = "bearer"

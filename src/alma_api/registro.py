@@ -3,12 +3,27 @@
 from __future__ import annotations
 
 import logging
+import re
 import sys
 
 log = logging.getLogger("alma")
 
 
+class _SinTokens(logging.Filter):
+    # Los enlaces del mail llevan el token en la dirección; no tiene que quedar en los logs.
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) >= 3:
+            ruta = record.args[2]
+            if isinstance(ruta, str) and "token=" in ruta:
+                ruta = re.sub(r"token=[^&\s]*", "token=oculto", ruta)
+                record.args = record.args[:2] + (ruta,) + record.args[3:]
+        return True
+
+
 def configurar() -> None:
+    acceso = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _SinTokens) for f in acceso.filters):
+        acceso.addFilter(_SinTokens())
     if log.handlers:
         return
     manejador = logging.StreamHandler(sys.stdout)

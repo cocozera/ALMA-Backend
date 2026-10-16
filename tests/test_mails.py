@@ -150,3 +150,65 @@ class TestSinClave:
     @pytest.mark.parametrize("ruta", ["/cuenta/confirmar", "/cuenta/contrasena"])
     def test_paginas_sin_base(self, cliente, ruta):
         assert cliente.get(f"{ruta}?token=x").status_code == 503
+
+
+class TestDesdeLaApp:
+    def test_confirmar_por_la_api(self, cliente_db, registrar, buzon):
+        headers = registrar()
+        token = _token(buzon[0])
+        assert cliente_db.post("/auth/confirmar", json={"token": token}).status_code == 204
+        assert _perfil(cliente_db, headers)["email_confirmado"] is True
+        r = cliente_db.post("/auth/confirmar", json={"token": token})
+        assert r.status_code == 410
+        assert "ya no sirve" in r.json()["detail"]
+
+    def test_cambiar_contrasena_por_la_api(self, cliente_db, registrar, buzon):
+        registrar()
+        cliente_db.post("/auth/olvide", json={"email": "ana@example.com"})
+        token = _token(buzon[-1])
+        vigente = cliente_db.post("/auth/contrasena/vigente", json={"token": token})
+        assert vigente.status_code == 200
+        assert vigente.json() == {"email": "ana@example.com"}
+        corta = cliente_db.post("/auth/contrasena", json={"token": token, "password": "123"})
+        assert corta.status_code == 422
+        larga = cliente_db.post("/auth/contrasena", json={"token": token, "password": "ñ" * 40})
+        assert larga.status_code == 422
+        r = cliente_db.post("/auth/contrasena", json={"token": token, "password": "nueva456"})
+        assert r.status_code == 204
+        login = cliente_db.post("/auth/login",
+                                json={"email": "ana@example.com", "password": "nueva456"})
+        assert login.status_code == 200
+        assert cliente_db.post("/auth/contrasena/vigente",
+                               json={"token": token}).status_code == 410
+        r = cliente_db.post("/auth/contrasena", json={"token": token, "password": "otra7890"})
+        assert r.status_code == 410
+
+    def test_un_token_de_confirmar_no_cambia_la_contrasena(self, cliente_db, registrar, buzon):
+        registrar()
+        token = _token(buzon[0])
+        r = cliente_db.post("/auth/contrasena", json={"token": token, "password": "nueva456"})
+        assert r.status_code == 410
+
+    def test_assetlinks_para_android(self, cliente):
+        r = cliente.get("/.well-known/assetlinks.json")
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("application/json")
+        destino = r.json()[0]["target"]
+        assert destino["package_name"] == "ar.uade.alma.alma_frontend"
+        assert all(len(h.split(":")) == 32 for h in destino["sha256_cert_fingerprints"])
+
+
+def test_los_tokens_no_quedan_en_los_logs():
+    import logging
+
+    from alma_api import registro
+
+    registro.configurar()
+    filtro = next(f for f in logging.getLogger("uvicorn.access").filters
+                  if isinstance(f, registro._SinTokens))
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                               ("1.2.3.4:5", "GET", "/cuenta/contrasena?token=secreto&x=1",
+                                "1.1", 200), None)
+    filtro.filter(record)
+    assert "secreto" not in record.getMessage()
+    assert "token=oculto&x=1" in record.getMessage()

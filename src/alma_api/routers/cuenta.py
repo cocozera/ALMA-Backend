@@ -2,19 +2,31 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from html import escape
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
-from alma_api import limites
+from alma_api import configuracion, limites
 from alma_api.dependencias import requiere_db
 from alma_db import enlaces, schemas
 from alma_db.auth import hash_password
 
 router = APIRouter(prefix="/cuenta", tags=["páginas de los mails"], include_in_schema=False)
+android = APIRouter(include_in_schema=False)
+
+
+@android.get("/.well-known/assetlinks.json")
+def assetlinks():
+    return [{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": configuracion.ANDROID_PAQUETE,
+            "sha256_cert_fingerprints": configuracion.ANDROID_HUELLAS,
+        },
+    }]
 
 ESTILO = """
 :root { --fondo: #ffffff; --texto: #10213a; --suave: #3d4f66; --marca: #0077B6;
@@ -104,18 +116,13 @@ def _formulario(token: str, error: str | None = None, estado: int = 200) -> HTML
 
 @router.get("/confirmar", response_class=HTMLResponse)
 def confirmar(token: str = "", db: Session = Depends(requiere_db)):
-    enlace = enlaces.vigente(db, token, "confirmar")
-    if enlace is None:
+    if not enlaces.confirmar_email(db, token):
         return _mensaje(
             "Este enlace ya no sirve",
             "Si ya confirmaste tu email, no tenés que hacer nada más.",
             "Si no, pedí un mail nuevo desde la app de ALMA, en Mi cuenta.",
             estado=410,
         )
-    enlaces.usar(db, enlace)
-    if enlace.usuario.email_confirmado_en is None:
-        enlace.usuario.email_confirmado_en = datetime.now(timezone.utc)
-    db.commit()
     return _mensaje(
         "Listo, tu email quedó confirmado",
         "Ya podés cerrar esta página y volver a la app de ALMA.",
@@ -149,13 +156,7 @@ def cambiar_contrasena(
         )
     if schemas.contrasena_demasiado_larga(password):
         return _formulario(token, "La contraseña es demasiado larga.", estado=422)
-    usuario = enlace.usuario
-    usuario.password_hash = hash_password(password)
-    # Si recibió el mail, el email es suyo.
-    if usuario.email_confirmado_en is None:
-        usuario.email_confirmado_en = datetime.now(timezone.utc)
-    enlaces.usar(db, enlace)
-    db.commit()
+    enlaces.cambiar_contrasena(db, enlace, hash_password(password))
     return _mensaje(
         "Listo, tu contraseña cambió",
         "Volvé a la app de ALMA e iniciá sesión con la contraseña nueva.",

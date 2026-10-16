@@ -56,3 +56,24 @@ def vigente(db: Session, token: str, tipo: str) -> models.EnlaceEmail | None:
 
 def usar(db: Session, enlace: models.EnlaceEmail) -> None:
     enlace.usado_en = datetime.now(timezone.utc)
+
+
+def confirmar_email(db: Session, token: str) -> bool:
+    enlace = vigente(db, token, "confirmar")
+    if enlace is None:
+        return False
+    usar(db, enlace)
+    if enlace.usuario.email_confirmado_en is None:
+        enlace.usuario.email_confirmado_en = datetime.now(timezone.utc)
+    db.commit()
+    return True
+
+
+def cambiar_contrasena(db: Session, enlace: models.EnlaceEmail, password_hash: str) -> None:
+    usuario = enlace.usuario
+    usuario.password_hash = password_hash
+    # Si recibió el mail, el email es suyo.
+    if usuario.email_confirmado_en is None:
+        usuario.email_confirmado_en = datetime.now(timezone.utc)
+    usar(db, enlace)
+    db.commit()
