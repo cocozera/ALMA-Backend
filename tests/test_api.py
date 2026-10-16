@@ -21,7 +21,7 @@ def test_salud_informa_el_modo(cliente):
     cuerpo = r.json()
     assert cuerpo["estado"] == "ok"
     assert cuerpo["persistencia"] is False
-    assert cuerpo["registro_debug"] is False
+    assert "registro_debug" not in cuerpo
     assert cuerpo["version"] == "local"
 
 
@@ -126,7 +126,7 @@ def test_sin_persistencia_los_endpoints_de_cuenta_dan_503(cliente, metodo, ruta)
     assert getattr(cliente, metodo)(ruta, **kwargs).status_code == 503
 
 
-def test_debug_desactivado_da_404(cliente):
+def test_la_ruta_de_diagnostico_ya_no_existe(cliente):
     assert cliente.get("/debug/escaneos").status_code == 404
 
 

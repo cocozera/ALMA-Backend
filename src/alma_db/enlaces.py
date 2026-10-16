@@ -6,14 +6,15 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from alma_db import models
 
+# Los dos enlaces duran poco; si vence, se pide otro desde la app.
 DURACION = {
-    "confirmar": timedelta(days=7),
-    "contrasena": timedelta(hours=1),
+    "confirmar": timedelta(minutes=10),
+    "contrasena": timedelta(minutes=10),
 }
 
 
@@ -24,17 +25,9 @@ def _hash(token: str) -> str:
 def crear(db: Session, usuario: models.Usuario, tipo: str) -> str:
     # Devuelve el token en claro para el mail; en la base queda solo el hash.
     ahora = datetime.now(timezone.utc)
-    # Un enlace de contraseña nuevo anula los anteriores; los de confirmar siguen sirviendo todos.
+    # Un enlace de contraseña nuevo borra los anteriores; los de confirmar siguen sirviendo todos.
     if tipo == "contrasena":
-        db.execute(
-            update(models.EnlaceEmail)
-            .where(
-                models.EnlaceEmail.usuario_id == usuario.id,
-                models.EnlaceEmail.tipo == tipo,
-                models.EnlaceEmail.usado_en.is_(None),
-            )
-            .values(usado_en=ahora)
-        )
+        _borrar(db, usuario.id, tipo)
     token = secrets.token_urlsafe(32)
     db.add(models.EnlaceEmail(
         usuario_id=usuario.id, tipo=tipo, token_hash=_hash(token),
@@ -56,17 +49,26 @@ def vigente(db: Session, token: str, tipo: str) -> models.EnlaceEmail | None:
     return enlace
 
 
+def _borrar(db: Session, usuario_id: int, tipo: str) -> None:
+    db.execute(delete(models.EnlaceEmail).where(
+        models.EnlaceEmail.usuario_id == usuario_id,
+        models.EnlaceEmail.tipo == tipo,
+    ))
+
+
 def usar(db: Session, enlace: models.EnlaceEmail) -> None:
-    enlace.usado_en = datetime.now(timezone.utc)
+    # Usado un enlace, se borran todos los de ese tipo: ninguno vuelve a servir.
+    _borrar(db, enlace.usuario_id, enlace.tipo)
 
 
 def confirmar_email(db: Session, token: str) -> bool:
     enlace = vigente(db, token, "confirmar")
     if enlace is None:
         return False
+    usuario = enlace.usuario
     usar(db, enlace)
-    if enlace.usuario.email_confirmado_en is None:
-        enlace.usuario.email_confirmado_en = datetime.now(timezone.utc)
+    if usuario.email_confirmado_en is None:
+        usuario.email_confirmado_en = datetime.now(timezone.utc)
     db.commit()
     return True
 
