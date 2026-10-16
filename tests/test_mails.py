@@ -92,7 +92,11 @@ class TestContrasena:
             "/auth/login", json={"email": "ana@example.com", "password": p}).status_code
         assert login("secreta123") == 401
         assert login("nueva456") == 200
-        assert _perfil(cliente_db, headers)["email_confirmado"] is True
+        assert cliente_db.get("/usuario/perfil", headers=headers).status_code == 401
+        nuevo = cliente_db.post(
+            "/auth/login", json={"email": "ana@example.com", "password": "nueva456"})
+        perfil = _perfil(cliente_db, {"Authorization": f"Bearer {nuevo.json()['access_token']}"})
+        assert perfil["email_confirmado"] is True
 
     def test_el_enlace_sirve_una_sola_vez(self, cliente_db, registrar, buzon):
         registrar()
@@ -233,10 +237,7 @@ class TestSesion:
         assert cliente_db.post("/auth/renovar").status_code == 401
 
     def test_cambiar_la_contrasena_cierra_las_sesiones(self, cliente_db, registrar, buzon):
-        import time
-
         headers = registrar()
-        time.sleep(1.1)
         cliente_db.post("/auth/olvide", json={"email": "ana@example.com"})
         token = _token(buzon[-1])
         cliente_db.post("/auth/contrasena", json={"token": token, "password": "nueva456"})
