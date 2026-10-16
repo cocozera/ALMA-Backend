@@ -24,15 +24,17 @@ def _hash(token: str) -> str:
 def crear(db: Session, usuario: models.Usuario, tipo: str) -> str:
     # Devuelve el token en claro para el mail; en la base queda solo el hash.
     ahora = datetime.now(timezone.utc)
-    db.execute(
-        update(models.EnlaceEmail)
-        .where(
-            models.EnlaceEmail.usuario_id == usuario.id,
-            models.EnlaceEmail.tipo == tipo,
-            models.EnlaceEmail.usado_en.is_(None),
+    # Un enlace de contraseña nuevo anula los anteriores; los de confirmar siguen sirviendo todos.
+    if tipo == "contrasena":
+        db.execute(
+            update(models.EnlaceEmail)
+            .where(
+                models.EnlaceEmail.usuario_id == usuario.id,
+                models.EnlaceEmail.tipo == tipo,
+                models.EnlaceEmail.usado_en.is_(None),
+            )
+            .values(usado_en=ahora)
         )
-        .values(usado_en=ahora)
-    )
     token = secrets.token_urlsafe(32)
     db.add(models.EnlaceEmail(
         usuario_id=usuario.id, tipo=tipo, token_hash=_hash(token),
@@ -72,6 +74,7 @@ def confirmar_email(db: Session, token: str) -> bool:
 def cambiar_contrasena(db: Session, enlace: models.EnlaceEmail, password_hash: str) -> None:
     usuario = enlace.usuario
     usuario.password_hash = password_hash
+    usuario.sesiones_desde = datetime.now(timezone.utc)
     # Si recibió el mail, el email es suyo.
     if usuario.email_confirmado_en is None:
         usuario.email_confirmado_en = datetime.now(timezone.utc)

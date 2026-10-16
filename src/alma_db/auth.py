@@ -11,7 +11,8 @@ import jwt
 # En producción, definir ALMA_SECRET_KEY con un valor secreto y aleatorio.
 SECRET_KEY = os.getenv("ALMA_SECRET_KEY", "dev-secret-cambiar-en-produccion")
 ALGORITHM = "HS256"
-EXPIRA_MINUTOS = 60 * 24 * 7  # 7 días
+# La app renueva el token cada vez que se abre: vence solo tras 60 días sin usarla.
+EXPIRA_MINUTOS = 60 * 24 * 60
 
 
 def hash_password(password: str) -> str:
@@ -26,17 +27,25 @@ def verificar_password(password: str, hash_almacenado: str) -> bool:
 
 
 def crear_token(usuario_id: int) -> str:
+    ahora = datetime.now(timezone.utc)
     payload = {
         "sub": str(usuario_id),
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=EXPIRA_MINUTOS),
+        "iat": int(ahora.timestamp()),
+        "exp": ahora + timedelta(minutes=EXPIRA_MINUTOS),
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def leer_token(token: str) -> int | None:
-    # Devuelve el id de usuario del token, o None si es inválido/expirado.
+def leer_token(token: str) -> tuple[int, int] | None:
+    # Devuelve el id de usuario y cuándo se emitió el token, o None si es inválido o venció.
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return int(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return int(payload["sub"]), int(payload.get("iat", 0))
+    except (jwt.InvalidTokenError, KeyError, ValueError, TypeError):
         return None
+
+
+def sesion_vigente(usuario, emitido: int) -> bool:
+    # Cambiar la contraseña cierra las sesiones abiertas antes.
+    desde = usuario.sesiones_desde
+    return desde is None or emitido >= int(desde.timestamp())
