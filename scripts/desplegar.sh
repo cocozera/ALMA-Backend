@@ -16,11 +16,18 @@ version() {
 
 trap 'registrar ERROR "Despliegue fallido: revisar con journalctl -u alma-desplegar en el servidor."' EXIT
 
+caddy_antes=$(git rev-parse HEAD:Caddyfile)
 git pull -q --ff-only
 antes=$(docker inspect --format '{{.Image}}' "$($C ps -q alma-api)" 2>/dev/null || echo ninguna)
 $C pull -q alma-api
 $C up -d --remove-orphans 2>&1 | grep -v " Running$" || true
 despues=$(docker inspect --format '{{.Image}}' "$($C ps -q alma-api)")
+
+# Caddy lee el Caddyfile solo al arrancar.
+if [ "$caddy_antes" != "$(git rev-parse HEAD:Caddyfile)" ]; then
+    $C up -d --force-recreate caddy
+    registrar NOTICE "Caddy reiniciado con el Caddyfile nuevo."
+fi
 
 if [ "$antes" != "$despues" ]; then
     i=0
