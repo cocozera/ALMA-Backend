@@ -4,19 +4,33 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from alma_api import correo, limites
 from alma_api.dependencias import requiere_db, usuario_actual
-from alma_db import models, schemas
+from alma_db import enlaces, models, schemas
 
 router = APIRouter(prefix="/usuario", tags=["usuario"])
 
 
 @router.get("/perfil", response_model=schemas.UsuarioResp, summary="Datos de la cuenta")
 def perfil(usuario: models.Usuario = Depends(usuario_actual)):
-    return usuario
+    return schemas.UsuarioResp.desde(usuario)
+
+
+@router.post("/confirmacion", status_code=204, summary="Reenviar el mail de confirmación")
+def reenviar_confirmacion(
+    tareas: BackgroundTasks,
+    usuario: models.Usuario = Depends(usuario_actual),
+    db: Session = Depends(requiere_db),
+):
+    if usuario.email_confirmado_en is not None:
+        return
+    limites.REENVIO.verificar(str(usuario.id))
+    token = enlaces.crear(db, usuario, "confirmar")
+    tareas.add_task(correo.confirmar_email, usuario.email, usuario.nombre, token)
 
 
 @router.delete("/cuenta", status_code=204, summary="Borrar la cuenta y todos sus datos")

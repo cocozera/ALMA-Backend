@@ -9,9 +9,18 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
+LARGO_MINIMO_CONTRASENA = 6
+# bcrypt no acepta más de 72 bytes; una letra con tilde ocupa dos.
+LARGO_MAXIMO_CONTRASENA = 72
+
+
+def contrasena_demasiado_larga(password: str) -> bool:
+    return len(password.encode()) > LARGO_MAXIMO_CONTRASENA
+
+
 class RegistroReq(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=LARGO_MINIMO_CONTRASENA, max_length=LARGO_MAXIMO_CONTRASENA)
     nombre: str = Field(min_length=1, max_length=120)
     apellido: str = Field(min_length=1, max_length=120)
 
@@ -20,6 +29,13 @@ class RegistroReq(BaseModel):
     def _minusculas(cls, v: str) -> str:
         # Sin esto, "Ramiro@x.com" y "ramiro@x.com" serían dos cuentas distintas.
         return v.lower()
+
+    @field_validator("password")
+    @classmethod
+    def _entra_en_bcrypt(cls, v: str) -> str:
+        if contrasena_demasiado_larga(v):
+            raise ValueError("la contraseña es demasiado larga")
+        return v
 
     @field_validator("nombre", "apellido")
     @classmethod
@@ -40,6 +56,15 @@ class LoginReq(BaseModel):
         return v.lower()
 
 
+class OlvideReq(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def _minusculas(cls, v: str) -> str:
+        return v.lower()
+
+
 class TokenResp(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -51,8 +76,17 @@ class UsuarioResp(BaseModel):
     nombre: str
     apellido: str
     rol: str  # usuario | admin
+    email_confirmado: bool
 
     model_config = {"from_attributes": True}
+
+    @classmethod
+    def desde(cls, usuario) -> "UsuarioResp":
+        return cls(
+            id=usuario.id, email=usuario.email, nombre=usuario.nombre,
+            apellido=usuario.apellido, rol=usuario.rol,
+            email_confirmado=usuario.email_confirmado_en is not None,
+        )
 
 
 # --- Historial de escaneos ---
