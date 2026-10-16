@@ -31,6 +31,8 @@ def crear_token(usuario_id: int) -> str:
     payload = {
         "sub": str(usuario_id),
         "iat": int(ahora.timestamp()),
+        # Milisegundos de emisión, para comparar con el último cambio de contraseña.
+        "emi": int(ahora.timestamp() * 1000),
         "exp": ahora + timedelta(minutes=EXPIRA_MINUTOS),
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
@@ -40,7 +42,8 @@ def leer_token(token: str) -> tuple[int, int] | None:
     # Devuelve el id de usuario y cuándo se emitió el token, o None si es inválido o venció.
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return int(payload["sub"]), int(payload.get("iat", 0))
+        emitido = payload.get("emi", int(payload.get("iat", 0)) * 1000)
+        return int(payload["sub"]), int(emitido)
     except (jwt.InvalidTokenError, KeyError, ValueError, TypeError):
         return None
 
@@ -48,4 +51,4 @@ def leer_token(token: str) -> tuple[int, int] | None:
 def sesion_vigente(usuario, emitido: int) -> bool:
     # Cambiar la contraseña cierra las sesiones abiertas antes.
     desde = usuario.sesiones_desde
-    return desde is None or emitido >= int(desde.timestamp())
+    return desde is None or emitido > int(desde.timestamp() * 1000)
