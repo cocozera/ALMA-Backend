@@ -68,6 +68,7 @@ app.include_router(auth_router.router)
 app.include_router(usuario_router.router)
 app.include_router(metricas_router.router)
 app.include_router(cuenta_router.router)
+app.include_router(cuenta_router.android)
 
 TIPOS_IMAGEN = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_BYTES = 15 * 1024 * 1024  # 15 MB

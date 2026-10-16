@@ -55,3 +55,35 @@ def olvide(datos: schemas.OlvideReq, request: Request, tareas: BackgroundTasks,
     if usuario is not None:
         token = enlaces.crear(db, usuario, "contrasena")
         tareas.add_task(correo.cambiar_contrasena, usuario.email, usuario.nombre, token)
+
+
+ENLACE_VENCIDO = "El enlace ya no sirve. Puede que ya lo hayas usado o que haya vencido."
+
+
+@router.post("/confirmar", status_code=204, summary="Confirmar el email con el enlace del mail")
+def confirmar(datos: schemas.EnlaceReq, request: Request, db: Session = Depends(requiere_db)):
+    limites.CAMBIO_CONTRASENA_IP.verificar(limites.ip(request))
+    if not enlaces.confirmar_email(db, datos.token):
+        raise HTTPException(status_code=410, detail=ENLACE_VENCIDO)
+
+
+@router.post("/contrasena/vigente", response_model=schemas.EnlaceVigenteResp,
+             summary="Saber si el enlace para cambiar la contraseña sigue sirviendo")
+def contrasena_vigente(datos: schemas.EnlaceReq, request: Request,
+                       db: Session = Depends(requiere_db)):
+    limites.CAMBIO_CONTRASENA_IP.verificar(limites.ip(request))
+    enlace = enlaces.vigente(db, datos.token, "contrasena")
+    if enlace is None:
+        raise HTTPException(status_code=410, detail=ENLACE_VENCIDO)
+    # Quien tiene el enlace ya leyó ese correo; el email sirve para dejar listo el login.
+    return schemas.EnlaceVigenteResp(email=enlace.usuario.email)
+
+
+@router.post("/contrasena", status_code=204, summary="Elegir una contraseña nueva con el enlace del mail")
+def nueva_contrasena(datos: schemas.NuevaContrasenaReq, request: Request,
+                     db: Session = Depends(requiere_db)):
+    limites.CAMBIO_CONTRASENA_IP.verificar(limites.ip(request))
+    enlace = enlaces.vigente(db, datos.token, "contrasena")
+    if enlace is None:
+        raise HTTPException(status_code=410, detail=ENLACE_VENCIDO)
+    enlaces.cambiar_contrasena(db, enlace, hash_password(datos.password))

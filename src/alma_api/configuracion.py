@@ -9,6 +9,16 @@ ORIGENES = [
     o.strip() for o in os.getenv("ALMA_ORIGENES", "*").split(",") if o.strip()
 ]
 
+# Para que Android abra los enlaces del mail en la app y no en el navegador.
+ANDROID_PAQUETE = os.getenv("ALMA_ANDROID_PAQUETE", "ar.uade.alma.alma_frontend")
+ANDROID_HUELLAS = [
+    h.strip() for h in os.getenv(
+        "ALMA_ANDROID_HUELLAS",
+        "51:D2:58:8F:70:8E:CE:80:1C:99:4C:23:24:D5:E9:B1:"
+        "B4:7D:5D:50:27:FD:57:77:0B:80:28:89:AA:2E:CC:E5",
+    ).split(",") if h.strip()
+]
+
 CLAVE_DE_DESARROLLO = "dev-secret-cambiar-en-produccion"
 # HS256 firma con la clave: por debajo de 32 bytes es atacable por fuerza bruta.
 LARGO_MINIMO_CLAVE = 32
