@@ -131,6 +131,8 @@ class Respuesta(BaseModel):
     dosis: CampoResp | None
     alertas: list[str]  # falta información: pedir nueva captura de ese campo
     advertencias: list[str]  # hay información, pero sin poder confirmarla
+    # Por cada dato que falta, el motivo: no_esta, no_registrado o dudoso.
+    faltantes: dict[str, str]
     confianza_ocr: float  # calidad de lectura del motor OCR, 0-100
     texto_ocr: str  # texto crudo completo del OCR
     escaneo_id: int | None = None
@@ -152,6 +154,7 @@ class Respuesta(BaseModel):
             dosis=CampoResp.desde(ident.dosis),
             alertas=ident.alertas,
             advertencias=ident.advertencias,
+            faltantes=ident.faltantes,
             confianza_ocr=round(conf_ocr, 1),
             texto_ocr=texto,
             escaneo_id=escaneo_id,
