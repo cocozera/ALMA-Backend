@@ -51,13 +51,6 @@ def reducir_ruido(imagen: np.ndarray) -> np.ndarray:
     return cv2.fastNlMeansDenoising(imagen, h=10)
 
 
-def binarizar(imagen: np.ndarray) -> np.ndarray:
-    # Binarización adaptativa: umbral local, robusta a iluminación despareja.
-    return cv2.adaptiveThreshold(
-        imagen, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 15
-    )
-
-
 def enderezar(imagen_gris: np.ndarray) -> np.ndarray:
     # Corrige la inclinación estimando el ángulo del bloque de texto.
     _, binaria = cv2.threshold(imagen_gris, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
