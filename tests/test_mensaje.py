@@ -28,22 +28,62 @@ def test_completo_con_dosis_sin_verificar():
     assert r.mensaje.index("650") < r.mensaje.index("No pude confirmar")
 
 
-def test_parcial_dice_que_falta():
+def test_dosis_dudosa():
     r = Identificacion(_campo("IBUPIRAC"), _campo("ibuprofeno"), _campo(None),
                        alertas=["dosis"])
     assert (r.nivel, r.estado) == ("parcial", "incompleto")
-    assert r.mensaje.endswith("No pude leer la dosis. Probá otra foto más cerca.")
+    assert r.faltantes == {"dosis": "dudoso"}
+    assert r.mensaje.endswith(
+        "La dosis no se leyó con claridad. Probá otra foto más cerca y con buena luz.")
 
 
-def test_parcial_enumera_varios_faltantes():
+def test_datos_que_no_estan_en_la_foto():
     r = Identificacion(_campo("IBUPIRAC"), None, None, alertas=["a", "b"])
-    assert "No pude leer el principio activo ni la dosis." in r.mensaje
+    assert r.faltantes == {"droga": "no_esta", "dosis": "no_esta"}
+    assert ("No encontré el principio activo ni la dosis en la foto: puede estar en "
+            "otra cara de la caja. Sacá otra foto de ese lado.") in r.mensaje
+
+
+def test_marca_leida_que_no_esta_en_el_registro():
+    r = Identificacion(Campo(None, 0.3, "RELPAX"), _campo("eletriptan"), _campo("40 mg"),
+                       alertas=["x"], lectura_clara=True)
+    assert r.faltantes == {"marca": "no_registrado"}
+    assert ("Leí la marca, pero no figura en el registro de medicamentos que uso, así "
+            "que no la nombro para no equivocarme.") in r.mensaje
+    assert r.mensaje.startswith("Es eletriptan 40 miligramos.")
+
+
+def test_con_lectura_borrosa_un_rechazo_no_se_atribuye_al_registro():
+    r = Identificacion(Campo(None, 0.3, "R3LP"), _campo("eletriptan"), None,
+                       alertas=["x"], lectura_clara=False)
+    assert r.faltantes == {"marca": "dudoso", "dosis": "no_esta"}
+    assert "registro" not in r.mensaje
+
+
+def test_varios_motivos_a_la_vez_en_orden():
+    r = Identificacion(Campo(None, 0.3, "X"), _campo("eletriptan"), None,
+                       alertas=["x"], lectura_clara=True)
+    assert r.faltantes == {"marca": "no_registrado", "dosis": "no_esta"}
+    assert r.mensaje.index("Leí la marca") < r.mensaje.index("No encontré la dosis")
+
+
+def test_dos_nombres_fuera_del_registro():
+    r = Identificacion(Campo(None, 0.3, "X"), Campo(None, 0.3, "Y"), _campo("40 mg"),
+                       alertas=["x"], lectura_clara=True)
+    assert r.faltantes == {"marca": "no_registrado", "droga": "no_registrado"}
+    assert "Leí la marca y el principio activo" in r.mensaje
+    assert "no los nombro" in r.mensaje
+
+
+def test_completo_no_tiene_faltantes():
+    r = Identificacion(_campo("IBUPIRAC"), _campo("ibuprofeno"), _campo("600 mg"))
+    assert r.faltantes == {}
 
 
 def test_insuficiente():
     r = Identificacion(alertas=["nada"])
     assert (r.nivel, r.estado, r.comunicable) == ("insuficiente", "ilegible", False)
-    assert r.mensaje.startswith("No pude leer el envase.")
+    assert r.mensaje.startswith("No pude leer el envase: la foto salió poco clara.")
 
 
 def test_campo_rechazado_no_se_verbaliza():
@@ -92,3 +132,39 @@ def test_marcar_lectura_clara(texto, confianza, clara):
     r = Identificacion()
     marcar_lectura_clara(r, texto, confianza)
     assert r.lectura_clara is clara
+
+
+def test_datos_descartados_no_se_atribuyen_a_la_foto():
+    # Encontró los tres datos pero ninguno llegó al umbral: no es una foto mala.
+    r = Identificacion(Campo(None, 0.4, "IBUPIRAC"), Campo(None, 0.3, "ibuprofeno"),
+                       Campo(None, 0.2, "600 mg"), alertas=["x"])
+    assert r.estado == "ilegible"
+    assert r.titulo_estado == "No pude confirmar el medicamento"
+    assert "no pude confirmar el medicamento con seguridad" in r.mensaje
+    assert "poco clara" not in r.mensaje
+
+
+def test_descartados_con_lectura_clara_sugieren_el_registro():
+    r = Identificacion(Campo(None, 0.4, "RELPAX"), Campo(None, 0.3, "eletriptan"), None,
+                       alertas=["x"], lectura_clara=True)
+    assert r.titulo_estado == "No pude confirmar el medicamento"
+    assert "no esté en el registro que uso" in r.mensaje
+
+
+def test_una_palabra_suelta_no_parece_medicamento():
+    # Un producto que no es medicamento: una sola palabra candidata y nada de dosis.
+    r = Identificacion(Campo(None, 0.4, "SIBIONICS"), None, None, alertas=["x"],
+                       lectura_clara=True)
+    assert r.titulo_estado == "Producto no reconocido"
+    assert r.mensaje == FRASE_NO_RECONOCIDO
+
+
+def test_una_dosis_candidata_basta_para_parecer_medicamento():
+    r = Identificacion(None, None, Campo(None, 0.2, "600 mg"), alertas=["x"])
+    assert r.titulo_estado == "No pude confirmar el medicamento"
+
+
+def test_sin_ningun_candidato_es_la_foto():
+    r = Identificacion(alertas=["nada"])
+    assert r.titulo_estado == "No pude leer el envase"
+    assert "poco clara" in r.mensaje
