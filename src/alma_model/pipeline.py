@@ -222,7 +222,15 @@ class Identificacion:
         return "reconocido" if self.confiable else "sin_confirmar"
 
     @property
+    def descartados(self) -> bool:
+        # Sin datos confirmados, pero con dos candidatos o una dosis: parece un medicamento.
+        candidatos = [c for c in (self.marca, self.droga, self.dosis) if c is not None]
+        return len(candidatos) >= 2 or self.dosis is not None
+
+    @property
     def titulo_estado(self) -> str:
+        if self.estado == "ilegible" and self.descartados:
+            return "No pude confirmar el medicamento"
         if self.estado == "ilegible" and self.lectura_clara:
             return "Producto no reconocido"
         return {
@@ -231,6 +239,20 @@ class Identificacion:
             "incompleto": "Lectura incompleta",
             "ilegible": "No pude leer el envase",
         }[self.estado]
+
+    @property
+    def faltantes(self) -> dict[str, str]:
+        # Por qué falta cada dato: no esta en la foto, no figura en el registro o se leyo dudoso.
+        motivos = {}
+        for nombre in ("marca", "droga", "dosis"):
+            campo = getattr(self, nombre)
+            if campo is None:
+                motivos[nombre] = "no_esta"
+            elif campo.valor is None:
+                # Con buena lectura, un nombre rechazado es uno que el registro no tiene.
+                registrable = nombre != "dosis" and self.lectura_clara
+                motivos[nombre] = "no_registrado" if registrable else "dudoso"
+        return motivos
 
     @property
     def mensaje(self) -> str:
@@ -614,13 +636,25 @@ def _componer_mensaje(r: Identificacion) -> str:
     dosis = r.dosis.valor if r.dosis and r.dosis.valor else None
 
     if not (marca or droga or dosis):
+        if r.descartados:
+            consejo = (
+                "Puede que no esté en el registro que uso, o que haga falta otra foto "
+                "del frente."
+                if r.lectura_clara
+                else "Probá otra foto del frente, más cerca y con buena luz."
+            )
+            return (
+                "Leí el envase, pero no pude confirmar el medicamento con seguridad, "
+                f"así que no lo nombro para no equivocarme. {consejo}"
+            )
         if r.lectura_clara:
             return (
                 "Pude leer el envase, pero no reconozco el producto. Puede que no "
                 "sea un medicamento o que no esté en el registro que uso."
             )
         return (
-            "No pude leer el envase. Probá de nuevo enfocando el frente de la caja."
+            "No pude leer el envase: la foto salió poco clara. Probá de nuevo "
+            "enfocando el frente de la caja, con buena luz."
         )
 
     # Frase principal: lo que sí se leyó, en orden de utilidad para el usuario.
@@ -634,20 +668,40 @@ def _componer_mensaje(r: Identificacion) -> str:
     if r.dosis is not None and r.dosis.valor is not None and not r.dosis.verificado:
         frases.append("No pude confirmar la dosis en el registro oficial.")
 
-    # Lo que falta, en una sola frase y con una acción concreta.
-    faltan = [
-        nombre
-        for nombre, campo in (("la marca", r.marca), ("el principio activo", r.droga),
-                              ("la dosis", r.dosis))
-        if campo is None or campo.valor is None
-    ]
-    if faltan:
-        if len(faltan) == 1:
-            enumerado = faltan[0]
-        else:
-            enumerado = ", ".join(faltan[:-1]) + " ni " + faltan[-1]
-        frases.append(f"No pude leer {enumerado}. Probá otra foto más cerca.")
+    # Lo que falta, agrupado por motivo y con una acción concreta para cada uno.
+    por_motivo: dict[str, list[str]] = {}
+    for campo, motivo in r.faltantes.items():
+        por_motivo.setdefault(motivo, []).append(campo)
+    if "no_registrado" in por_motivo:
+        campos = por_motivo["no_registrado"]
+        pronombre = "los" if len(campos) > 1 else ("la" if campos == ["marca"] else "lo")
+        frases.append(
+            f"Leí {_enumerar(campos, 'y')}, pero no figura en el registro de "
+            f"medicamentos que uso, así que no {pronombre} nombro para no equivocarme."
+        )
+    if "no_esta" in por_motivo:
+        frases.append(
+            f"No encontré {_enumerar(por_motivo['no_esta'], 'ni')} en la foto: puede "
+            "estar en otra cara de la caja. Sacá otra foto de ese lado."
+        )
+    if "dudoso" in por_motivo:
+        campos = por_motivo["dudoso"]
+        verbo = "se leyeron" if len(campos) > 1 else "se leyó"
+        frases.append(
+            f"{_enumerar(campos, 'y').capitalize()} no {verbo} con claridad. "
+            "Probá otra foto más cerca y con buena luz."
+        )
     return " ".join(frases)
+
+
+NOMBRE_HABLADO = {"marca": "la marca", "droga": "el principio activo", "dosis": "la dosis"}
+
+
+def _enumerar(campos: list[str], conjuncion: str) -> str:
+    nombres = [NOMBRE_HABLADO[c] for c in campos]
+    if len(nombres) == 1:
+        return nombres[0]
+    return ", ".join(nombres[:-1]) + f" {conjuncion} " + nombres[-1]
 
 
 NUMERO_SOLO = re.compile(r"^\d+(?:[.,]\d+)?$")
