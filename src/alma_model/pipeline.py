@@ -20,8 +20,6 @@ MODELS = ROOT / "models"
 MASTER = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
 UMBRAL_DEFAULT = 0.70
-# La dosis tiene sus propias reglas de seguridad y su confianza es de otra naturaleza.
-UMBRAL_DOSIS = 0.50
 # Con marca y droga que se confirman entre sí en el registro, alcanza esta confianza.
 PISO_COHERENCIA = 0.20
 
@@ -477,7 +475,7 @@ def _identificar(texto_ocr: str, umbral: float) -> Identificacion:
         dosis, formato_ok = normalizar_dosis(
             " ".join(_limpiar_borde(p) for p in palabras)
         )
-        if formato_ok and conf_crf >= min(umbral, UMBRAL_DOSIS):
+        if formato_ok and conf_crf >= umbral:
             estado, mensaje = _validar_dosis_semantica(resultado, dosis, texto_ocr)
             dosis, estado, mensaje = _ajustar_dosis_combinada(
                 resultado, dosis, estado, mensaje
