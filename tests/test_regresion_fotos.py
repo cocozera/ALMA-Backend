@@ -9,9 +9,10 @@ from alma_model.pipeline import identificar
 
 from conftest import ROOT
 
+# Umbral 0,70 con refuerzo por coherencia (oct 2026): una marca menos y tres drogas más que con 0,50.
 LINEA_BASE = {
-    "marca": {"ok": 59, "mal": 10},
-    "droga": {"ok": 57, "mal": 5},
+    "marca": {"ok": 58, "mal": 10},
+    "droga": {"ok": 60, "mal": 5},
     "dosis": {"ok": 47, "mal": 0},
 }
 DOSIS_SIN_VERDAD_MAX = 1

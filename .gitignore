@@ -24,3 +24,6 @@ data/entrenamiento_escena/
 
 # Documentación: solo local
 *.md
+
+# Datos sintéticos del generador v2: se regeneran iguales con alma_model.generar_cajas_v2.
+data/entrenamiento_v2*/
