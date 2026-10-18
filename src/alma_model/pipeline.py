@@ -19,7 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "models"
 MASTER = ROOT / "data" / "maestro" / "medicamentos_master.csv"
 
-UMBRAL_DEFAULT = 0.50
+UMBRAL_DEFAULT = 0.70
+# La dosis tiene sus propias reglas de seguridad y su confianza es de otra naturaleza.
+UMBRAL_DOSIS = 0.50
+# Con marca y droga que se confirman entre sí en el registro, alcanza esta confianza.
+PISO_COHERENCIA = 0.20
 
 _cache: dict = {}
 
@@ -400,7 +404,33 @@ def _elegir_candidata(
 
 
 def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacion:
-    # Identifica marca, droga y dosis a partir del texto crudo del OCR.
+    # Identifica marca, droga y dosis; si falta alguna, prueba el refuerzo por coherencia.
+    resultado = _identificar(texto_ocr, umbral)
+    leidas = all(c is not None and c.valor is not None
+                 for c in (resultado.marca, resultado.droga))
+    if leidas or PISO_COHERENCIA >= umbral:
+        return resultado
+    reforzado = _identificar(texto_ocr, PISO_COHERENCIA)
+    marca, droga = reforzado.marca, reforzado.droga
+    if (marca is not None and marca.valor is not None and droga is not None
+            and droga.valor is not None and _coherencia_estricta(marca.valor, droga.valor)):
+        return reforzado
+    return resultado
+
+
+def _coherencia_estricta(marca: str, droga: str) -> bool:
+    # La marca figura en el registro y la droga leída es una de las suyas.
+    m = _modelos()
+    registradas: set[str] = set()
+    for palabra in marca.split():
+        registradas |= m["drogas_por_marca"].get(_norm(palabra), set())
+    if not registradas:
+        return False
+    leidas = {p for p in _norm(droga).split() if len(p) >= 4}
+    return bool(leidas & {p for d in registradas for p in d.split() if len(p) >= 4})
+
+
+def _identificar(texto_ocr: str, umbral: float) -> Identificacion:
     m = _modelos()
     tokens = texto_ocr.split()
     resultado = Identificacion()
@@ -447,7 +477,7 @@ def identificar(texto_ocr: str, umbral: float = UMBRAL_DEFAULT) -> Identificacio
         dosis, formato_ok = normalizar_dosis(
             " ".join(_limpiar_borde(p) for p in palabras)
         )
-        if formato_ok and conf_crf >= umbral:
+        if formato_ok and conf_crf >= min(umbral, UMBRAL_DOSIS):
             estado, mensaje = _validar_dosis_semantica(resultado, dosis, texto_ocr)
             dosis, estado, mensaje = _ajustar_dosis_combinada(
                 resultado, dosis, estado, mensaje
